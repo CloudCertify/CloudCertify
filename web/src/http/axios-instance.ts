@@ -2,7 +2,7 @@ import Axios from 'axios';
 import type { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
 
 /**
- * Where the API lives. Defaults to production so a plain `pnpm dev` (or a
+ * Where the API lives. Defaults to production so a plain `bun run dev` (or a
  * preview build) needs no setup; point `NEXT_PUBLIC_API_URL` at `http://localhost:8080`
  * in `web/.env.local` to run the app against a local API. See `.env.example`.
  */

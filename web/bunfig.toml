@@ -1,0 +1,5 @@
+[install]
+# Same strict layout pnpm used: each package sees only its declared deps.
+# The hoisted default can hand a package the wrong copy of a peer
+# (orval's ajv-draft-04 got ajv 6 instead of 8 and crashed).
+linker = "isolated"
