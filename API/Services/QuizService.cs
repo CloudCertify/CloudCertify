@@ -186,13 +186,7 @@ public class QuizService
          // A Practice Submission must go through Check, which is immutable (ADR 0002).
          SubmissionGrader.EnsureMode(submission, Mode.Exam);
          SubmissionGrader.EnsureNotFinished(submission);
-
-         if (!submission.ServedQuestionIds.Contains(questionId))
-         {
-             throw new InvalidOperationException(
-                 $"Question {questionId} was not served to submission {submissionId}; " +
-                 $"served questions are [{string.Join(", ", submission.ServedQuestionIds)}]");
-         }
+         SubmissionGrader.EnsureServed(submission, questionId);
 
          var question = (await _questionRepository.GetQuestionsByIds([questionId])).FirstOrDefault();
 

@@ -391,6 +391,24 @@ public class DrillServiceTests
     }
 
     [Fact]
+    public async Task CheckAnswer_Throws_WhenQuestionWasNotServed()
+    {
+        // A Check returns the answer key, so an unserved Question would leak it, including for a
+        // Question of an Exam still in progress (ADR 0002).
+        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
+        {
+            Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Email = "u@e.com", ServedQuestionIds = [10]
+        });
+        _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>()))
+            .ReturnsAsync([Question(99, "D", correctIds: [1], wrongIds: [2])]);
+
+        var service = CreateService();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 99, [1]));
+        _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
+    }
+
+    [Fact]
     public async Task CheckAnswer_Throws_WhenSubmissionBelongsToDifferentQuiz()
     {
         _submissions.Setup(r => r.GetById(5))
