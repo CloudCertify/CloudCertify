@@ -25,6 +25,17 @@ afterEach(() => {
 });
 
 describe('api axios instance', () => {
+  it('resolves the full response, so callers keep reading res.data', async () => {
+    captureRequests();
+
+    const res = await customInstance<{ ok: boolean }>({
+      url: '/quiz',
+      method: 'GET',
+    });
+
+    expect(res.data).toEqual({ ok: true });
+  });
+
   it('sends generated calls to the configured base URL', async () => {
     const sent = captureRequests();
 

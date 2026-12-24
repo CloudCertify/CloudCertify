@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
 import { resetNavigation } from '@/test/navigation';
@@ -115,9 +115,13 @@ describe('QuizDetailPage start flow', () => {
   it('starts an Exam for a visitor and offers the email again on the next visit', async () => {
     const location = renderPage();
     fireEvent.change(screen.getByLabelText(/your email/i), { target: { value: 'saved@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: en.quizDetail.examTitle }));
+    const exam = screen.getByRole('button', { name: en.quizDetail.examTitle });
+    fireEvent.click(exam);
     await waitFor(() => expect(location.push).toHaveBeenCalledWith('/quiz/1/session'));
     expect(postQuizQuizIdStart).toHaveBeenCalledWith(1, { email: 'saved@example.com' });
+    // Still busy: the page is on its way out, and a second click must not start again.
+    await act(async () => {});
+    expect(exam).toHaveAttribute('aria-disabled', 'true');
     expect(readPayload({ quizId: 1 })).toMatchObject({ mode: 'exam', email: 'saved@example.com' });
     cleanup();
 

@@ -27,8 +27,9 @@ function localized(children: import('react').ReactNode) {
 }
 
 /**
- * The Drill's own section. Role queries read computed styles for every element in
- * scope, and over the whole page they ran past the 5s limit on a busy machine.
+ * The Drill's own section. A role query reads computed styles for every element in
+ * scope, which over the whole page took seconds on a busy machine. The keyboard run
+ * goes further and finds text, not roles.
  */
 function homeDrill(title: string) {
   return within(screen.getByText(title).closest('section')!);
@@ -76,17 +77,18 @@ describe('public screens with server data', () => {
       const radios = drill.getAllByRole('radio');
       expect(radios.filter(radio => radio.tabIndex === 0)).toHaveLength(1);
       for (let presses = 0; presses <= answers[n]; presses++) fireEvent.keyDown(radios[0], { key: 'ArrowDown' });
-      expect(drill.getByRole('radio', { name: question.options[answers[n]] })).toHaveFocus();
+      expect(radios[answers[n]]).toHaveFocus();
+      expect(radios[answers[n]]).toHaveTextContent(question.options[answers[n]]);
 
-      fireEvent.click(drill.getByRole('button', { name: pt.question.check }));
-      expect(drill.getAllByRole('radio').every(radio => radio.tabIndex === -1)).toBe(true);
-      fireEvent.click(drill.getByRole('button', { name: n === 3 ? pt.question.finishPractice : pt.question.continue }));
-      if (n < 3) expect(drill.getByRole('heading', { name: pt.home.sampleQuestions[n + 1].question })).toHaveFocus();
+      fireEvent.click(drill.getByText(pt.question.check));
+      expect(radios.every(radio => radio.tabIndex === -1)).toBe(true);
+      fireEvent.click(drill.getByText(n === 3 ? pt.question.finishPractice : pt.question.continue));
+      if (n < 3) expect(drill.getByText(pt.home.sampleQuestions[n + 1].question)).toHaveFocus();
     });
 
     expect(drill.getByText(`${pt.results.scoreLine(4, 4)}.`)).toHaveFocus();
-    fireEvent.click(drill.getByRole('button', { name: pt.common.tryAgain }));
-    expect(drill.getByRole('heading', { name: pt.home.sampleQuestions[0].question })).toHaveFocus();
+    fireEvent.click(drill.getByText(pt.common.tryAgain));
+    expect(drill.getByText(pt.home.sampleQuestions[0].question)).toHaveFocus();
   });
 
   it('runs the home drill: a Check reveals the explanation and the last one ends on the score', () => {

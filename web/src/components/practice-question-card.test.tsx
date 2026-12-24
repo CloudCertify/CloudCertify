@@ -78,6 +78,13 @@ describe('PracticeQuestionCard report control', () => {
     expect(screen.getByRole('button', { name: /continue/i })).toHaveFocus();
   });
 
+  it('is not reachable before the question has been Checked', () => {
+    renderCard('answering');
+    expect(
+      screen.queryByRole('button', { name: 'Report a problem' })
+    ).not.toBeInTheDocument();
+  });
+
   it('is shown in the post-Check feedback state', () => {
     renderCard('revealed');
     expect(screen.getByRole('radio', { name: 'Alpha' })).toHaveAttribute('aria-disabled', 'true');

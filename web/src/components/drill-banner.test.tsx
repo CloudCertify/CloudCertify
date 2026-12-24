@@ -47,6 +47,16 @@ describe('DrillBanner', () => {
     ).toBeInTheDocument();
   });
 
+  it('tells the make-up in Portuguese', () => {
+    renderBanner({
+      composition: { missed: 7, due: 4, unseen: 4, mastered: 0 },
+      drawRule: DrawRule.drill_mix,
+      language: 'pt-BR',
+    });
+
+    expect(screen.getByText('7 erradas · 4 vencidas · 4 novas')).toBeInTheDocument();
+  });
+
   it('pitches signing in when the drill has no composition', () => {
     renderBanner({ composition: null, drawRule: DrawRule.uniform });
 
@@ -54,6 +64,18 @@ describe('DrillBanner', () => {
       screen.getByText('Sign in and your missed questions come back to you.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Continue with Google')).toBeInTheDocument();
+  });
+
+  it('still pitches signing in over the review', () => {
+    renderBanner({
+      composition: null,
+      drawRule: DrawRule.uniform,
+      place: 'review',
+    });
+
+    expect(
+      screen.getByText('Sign in and your missed questions come back to you.'),
+    ).toBeInTheDocument();
   });
 
   it('turns the same fact into a reward over the review', () => {

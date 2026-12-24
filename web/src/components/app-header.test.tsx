@@ -29,7 +29,13 @@ function makeJwt(payload: object): string {
   return `${encode({ alg: 'HS256' })}.${encode(payload)}.sig`;
 }
 
-function renderHeader({ authenticated = false }: { authenticated?: boolean } = {}) {
+function renderHeader({
+  authenticated = false,
+  languageLocked
+}: {
+  authenticated?: boolean;
+  languageLocked?: boolean;
+} = {}) {
   if (authenticated) {
     setToken(makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 }));
   }
@@ -39,6 +45,7 @@ function renderHeader({ authenticated = false }: { authenticated?: boolean } = {
       <LanguageProvider>
         <AuthProvider>
           <AppHeader
+            languageLocked={languageLocked}
             anonymousActions={<a href='/dashboard'>Dashboard</a>}
             links={[{ href: '#certifications', label: 'Certifications' }]}
           />
@@ -74,6 +81,22 @@ describe('AppHeader', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('menuitem', { name: 'Progresso' })).toBeVisible();
     expect(within(screen.getByRole('menu')).getByText('Ada Lovelace')).toBeVisible();
+  });
+
+  it('locks language controls both standalone and inside the profile menu', () => {
+    const { unmount } = renderHeader({ languageLocked: true });
+    expect(screen.getByRole('button', { name: 'PT: Português' })).toBeDisabled();
+    unmount();
+
+    renderHeader({ authenticated: true, languageLocked: true });
+    openMenu();
+    expect(
+      screen.getByRole('menuitemradio', { name: 'PT: Português' })
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('group', { name: 'Change language' })).toHaveAttribute(
+      'title',
+      expect.stringContaining('fixed for this attempt')
+    );
   });
 
   describe('mobile sidebar', () => {

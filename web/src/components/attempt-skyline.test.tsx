@@ -3,6 +3,7 @@ import { act, fireEvent, render, renderHook, screen } from '@testing-library/rea
 import { en } from '@/i18n/messages/en';
 import { useSound } from '@/lib/cue';
 import type { QuestionDto } from '@/http/generated/api.schemas';
+import { ConfidenceRating } from './confidence-rating';
 import { runLengths } from './drill-columns';
 import { ExamStrip, type StripCell } from './exam-strip';
 import { PracticeQuestionCard } from './practice-question-card';
@@ -109,12 +110,28 @@ describe('ExamStrip as the Navigator', () => {
 describe('QuestionCard in an Exam', () => {
   const card = { total: 3, question, selectedIds: [], onSelect: () => {}, onPrev: () => {}, onNext: () => {}, finishLabel: 'Finish Quiz', isSubmitting: false };
 
+  it('keeps a single Finish on the last Question', () => {
+    render(<QuestionCard {...card} index={2} onFinish={() => {}} />);
+    expect(screen.getAllByRole('button', { name: 'Finish Quiz' })).toHaveLength(1);
+  });
+
   it('describes the current Question on the Navigator and offers Finish away from the strip', () => {
     const onFinish = vi.fn();
     render(<QuestionCard {...card} index={1} onFinish={onFinish} onJump={() => {}} answered={[true, true, false]} confidences={[null, 'guess', null]} />);
     expect(screen.getByRole('slider', { name: en.navigator.landmark })).toHaveAttribute('aria-valuetext', en.navigator.questionLabel(2, true, true));
     fireEvent.click(screen.getByRole('button', { name: 'Finish Quiz' }));
     expect(onFinish).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ConfidenceRating before an answer', () => {
+  it('is shown but cannot be used', () => {
+    const onRate = vi.fn();
+    render(<ConfidenceRating value={null} onRate={onRate} disabled />);
+    const guess = screen.getByRole('button', { name: 'Guess' });
+    expect(guess).toBeDisabled();
+    fireEvent.click(guess);
+    expect(onRate).not.toHaveBeenCalled();
   });
 });
 

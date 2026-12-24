@@ -52,6 +52,14 @@ describe('detectLanguage', () => {
 });
 
 describe('setCurrentLanguage', () => {
+  it('writes a one-year cookie for all paths with SameSite=Lax', () => {
+    const cookie = vi.spyOn(document, 'cookie', 'set');
+    setCurrentLanguage('pt-BR');
+    expect(cookie).toHaveBeenCalledWith(
+      `${LANGUAGE_COOKIE_NAME}=pt-BR; Path=/; SameSite=Lax; Max-Age=31536000`
+    );
+  });
+
   it('returns the default on the server without reading storage or changing browser state', () => {
     setCurrentLanguage('pt-BR');
     const read = vi.spyOn(Storage.prototype, 'getItem');
