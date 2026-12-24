@@ -43,10 +43,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Not read from package.json: ">=24.15.0" resolves to Node 26, whose native
+      # localStorage shadows jsdom's and fails the suite.
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
-          node-version-file: web/package.json
+          node-version: 24
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
