@@ -314,6 +314,21 @@ public class DrillServiceTests
         _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
+    [Fact]
+    public async Task FinishDrill_Throws_WhenSubmissionIsExam()
+    {
+        // An Exam attempt must not be graded on the Practice 0-100 scale (ADR 0010).
+        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
+        {
+            Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Exam, ServedQuestionIds = [10]
+        });
+
+        var service = CreateService();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.FinishDrill(1, 2, 5));
+        _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
+    }
+
     /// <summary>The seeded Mistakes Drill: cross-Domain, and the bank it draws from.</summary>
     private void SetupMistakesDrill()
     {
