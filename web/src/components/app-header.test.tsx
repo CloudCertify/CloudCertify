@@ -83,6 +83,32 @@ describe('AppHeader', () => {
     expect(within(screen.getByRole('menu')).getByText('Ada Lovelace')).toBeVisible();
   });
 
+  it('collapses authenticated account controls into a profile menu', () => {
+    renderHeader({ authenticated: true });
+
+    const trigger = screen.getByRole('button', {
+      name: 'Profile menu for Ada Lovelace'
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('group', { name: 'Change language' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
+
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Ada Lovelace')).toBeVisible();
+    expect(screen.getByText('ada@example.com')).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/dashboard'
+    );
+    expect(screen.getByRole('menuitem', { name: 'Progress' })).toHaveAttribute(
+      'href',
+      '/progress'
+    );
+    expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
+  });
+
   it('locks language controls both standalone and inside the profile menu', () => {
     const { unmount } = renderHeader({ languageLocked: true });
     expect(screen.getByRole('button', { name: 'PT: Português' })).toBeDisabled();
@@ -99,6 +125,17 @@ describe('AppHeader', () => {
     );
   });
 
+  it('ends the session from the profile menu', async () => {
+    renderHeader({ authenticated: true });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: /profile menu/i })).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole('group', { name: 'Change language' })).toBeVisible();
+  });
+
   describe('mobile sidebar', () => {
     function openSidebar() {
       fireEvent.click(screen.getByRole('button', { name: 'Open menu' }));
@@ -112,6 +149,7 @@ describe('AppHeader', () => {
 
       expect(sidebar.getByRole('link', { name: 'Certifications' })).toBeVisible();
       expect(sidebar.getByRole('link', { name: 'Dashboard' })).toBeVisible();
+      expect(sidebar.getByRole('group', { name: 'Change language' })).toBeVisible();
       expect(sidebar.getByRole('button', { name: 'EN: English' })).toHaveAttribute('aria-pressed', 'true');
 
       fireEvent.click(sidebar.getByRole('button', { name: 'PT: Português' }));

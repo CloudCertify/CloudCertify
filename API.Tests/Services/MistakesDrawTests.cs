@@ -70,6 +70,16 @@ public class MistakesDrawTests
     }
 
     [Fact]
+    public void Draw_IgnoresRatingsOnUnfinishedAttempts()
+    {
+        var bank = Bank(10);
+        var unfinished = Exam(1, new DateTime(2026, 1, 1), (1, Confidence.Guess, true));
+        unfinished.Finished = false;
+
+        Assert.Empty(MistakesDraw.Draw(bank, SnapshotOf(bank, unfinished)));
+    }
+
+    [Fact]
     public void Draw_PrefersTheMostRecentlyMissed_MissCountBreakingTies()
     {
         var bank = Bank(60);

@@ -8,6 +8,7 @@ import { AuthProvider } from '@/auth/context';
 import { clearToken, setToken } from '@/auth/token';
 import { LanguageProvider } from '@/i18n/context';
 import { en } from '@/i18n/messages/en';
+import { pt } from '@/i18n/messages/pt';
 import { setCurrentLanguage } from '@/i18n/language';
 import { readPayload } from '@/attempt/storage';
 
@@ -174,6 +175,14 @@ describe('QuizDetailPage start flow', () => {
     fireEvent.change(input, { target: { value: 'visitor@example.com' } });
     expect(input).not.toHaveAttribute('aria-invalid');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('updates an existing validation error when the language changes', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: en.quizDetail.examTitle }));
+    fireEvent.click(screen.getByRole('button', { name: 'PT: Português' }));
+    expect(screen.getByRole('textbox', { name: pt.quizDetail.emailLabel })).toHaveAccessibleDescription(pt.quizDetail.emailInvalid);
+    expect(screen.getByRole('alert')).toHaveTextContent(pt.quizDetail.emailInvalid);
   });
 
   it('hides the email input for logged-in Users and omits email from the request', async () => {

@@ -326,6 +326,7 @@ public class DrillServiceTests
         var result = await CreateService().StartDrill(1, 2, null, 7);
 
         Assert.Equal([1, 2, 40], result!.Questions.Select(q => q.Id).Order());
+        Assert.Equal(DrawRule.Mistakes, result.DrawRule);
         Assert.Null(result.Composition); // one bucket: a per-seat line would be a lie
         _submissions.Verify(r => r.Create(It.Is<Submission>(s =>
             s.ServedQuestionIds.Count == 3 && s.Mode == Mode.Practice && s.DrillId == 2 &&

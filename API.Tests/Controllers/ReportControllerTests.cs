@@ -50,6 +50,7 @@ public class ReportControllerTests
         var response = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(201, response.StatusCode);
         var dto = Assert.IsType<ReportResponseDto>(response.Value);
+        Assert.Equal((1, 10), (dto.SubmissionId, dto.QuestionId));
         Assert.Equal(ReportStatus.Open, dto.Status);
         Assert.Equal(Language.PtBr, dto.Language); // from the Submission, not the request (ADR 0004)
         Assert.Equal([ReportReason.WrongAnswerKey, ReportReason.Outdated], dto.Reasons);

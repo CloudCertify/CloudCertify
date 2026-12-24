@@ -72,6 +72,30 @@ public class DrillMixTests
     }
 
     [Fact]
+    public void Draw_ServesNotDueMastered_OnlyWhenBothSidesRunDry_LowestRecallFirst()
+    {
+        var bank = Bank(28);
+        // 1-2 missed, 3 Due, 4-5 unseen. 6-28 proved h = 1..23 hours ago: Mastered, none Due yet,
+        // and the ones proved longest ago (19-28) have the lowest Recall.
+        var history = new List<Submission>
+        {
+            Finished(1, new DateTime(2026, 1, 1), served: [1, 2, 3], correct: [3]),
+        };
+        history.AddRange(Enumerable.Range(6, 23).Reverse()
+            .Select(q => Finished(q, Now.AddHours(-(q - 5)), served: [q], correct: [q])));
+        var snapshot = SnapshotOf(bank, history.ToArray());
+
+        var drill = DrillMix.Draw(bank, snapshot);
+        var mastered = drill.Where(q => SeatOf(snapshot, q.Id) == Seat.Mastered).Select(q => q.Id).Order();
+
+        Assert.Equal(DrillMix.Size, drill.Count);
+        Assert.Equal(2, CountOf(drill, snapshot, Seat.Missed));
+        Assert.Equal(1, CountOf(drill, snapshot, Seat.Due));
+        Assert.Equal(2, CountOf(drill, snapshot, Seat.Unseen));
+        Assert.Equal(Enumerable.Range(19, 10), mastered); // the 10 proved longest ago
+    }
+
+    [Fact]
     public void Draw_SpillsShortReviewIntoUnseen()
     {
         var bank = Bank(60);
@@ -138,6 +162,20 @@ public class OutcomeSnapshotTests
         Assert.Equal(Outcome.Unseen, snapshot.OutcomeOf(1));
         Assert.Equal(Outcome.Unseen, snapshot.OutcomeOf(2));
         Assert.Empty(snapshot.Cooldown);
+    }
+
+    [Fact]
+    public void Build_ReadsEvidenceFromFullQuizAttempts()
+    {
+        // A full Quiz Submission (no DrillId) still feeds the matching Domain's drill.
+        var fullQuiz = Attempt(1, new DateTime(2026, 1, 1), finished: true,
+            served: [1, 2, 3, 99], correct: [1], wrong: [2, 3]);
+
+        var snapshot = OutcomeSnapshot.Build([fullQuiz], DomainQuestions, Now);
+
+        Assert.Equal(Outcome.Mastered, snapshot.OutcomeOf(1));
+        Assert.Equal(Outcome.Missed, snapshot.OutcomeOf(2));
+        Assert.Equal(Outcome.Unseen, snapshot.OutcomeOf(99)); // out of this Domain, out of scope
     }
 
     [Fact]
