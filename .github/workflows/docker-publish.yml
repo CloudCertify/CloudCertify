@@ -44,6 +44,8 @@ jobs:
         id: repo
         run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
+      # No layer cache: exporting and re-importing the SDK layers costs more than
+      # the ~5s restore it saves. Measure before adding one back.
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
@@ -54,8 +56,6 @@ jobs:
           tags: |
             ghcr.io/${{ steps.repo.outputs.name }}:latest
             ghcr.io/${{ steps.repo.outputs.name }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       - name: Deploy to Coolify
         env:
