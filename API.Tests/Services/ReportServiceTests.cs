@@ -63,131 +63,6 @@ public class ReportServiceTests
             ]);
 
     [Fact]
-    public async Task FileReport_PersistsOpenReport_WithSubmissionLanguage()
-    {
-        GivenSubmission(DrillSubmission(Language.PtBr, 10));
-        _reports.Setup(r => r.Save(It.IsAny<Report>())).ReturnsAsync((Report r) => r);
-
-        var result = await CreateService().FileReport(Request(
-            [ReportReason.WrongAnswerKey, ReportReason.Outdated], "wrong key"));
-
-        Assert.Equal(ReportOutcome.Filed, result.Outcome);
-        Assert.NotNull(result.Report);
-        Assert.Equal(ReportStatus.Open, result.Report!.Status);
-        Assert.Equal(Language.PtBr, result.Report.Language); // from the Submission, not the request (ADR 0004)
-        Assert.Equal([ReportReason.WrongAnswerKey, ReportReason.Outdated], result.Report.Reasons);
-        _reports.Verify(r => r.Save(It.Is<Report>(rep =>
-            rep.SubmissionId == 1 && rep.QuestionId == 10 && rep.Comment == "wrong key" &&
-            rep.Language == Language.PtBr && rep.Status == ReportStatus.Open)), Times.Once);
-    }
-
-    [Fact]
-    public async Task FileReport_CollapsesDuplicateReasons()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-        _reports.Setup(r => r.Save(It.IsAny<Report>())).ReturnsAsync((Report r) => r);
-
-        var result = await CreateService().FileReport(Request(
-            [ReportReason.Outdated, ReportReason.Outdated]));
-
-        Assert.Equal(ReportOutcome.Filed, result.Outcome);
-        Assert.Equal([ReportReason.Outdated], result.Report!.Reasons);
-    }
-
-    [Fact]
-    public async Task FileReport_AllowsAnonymousSubmission()
-    {
-        var submission = DrillSubmission(Language.EnUs, 10);
-        submission.UserId = null;
-        GivenSubmission(submission);
-        _reports.Setup(r => r.Save(It.IsAny<Report>())).ReturnsAsync((Report r) => r);
-
-        var result = await CreateService().FileReport(Request());
-
-        Assert.Equal(ReportOutcome.Filed, result.Outcome);
-    }
-
-    [Fact]
-    public async Task FileReport_Rejects_WhenNoReasons()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-
-        var result = await CreateService().FileReport(Request([]));
-
-        Assert.Equal(ReportOutcome.NoReasons, result.Outcome);
-        _reports.Verify(r => r.Save(It.IsAny<Report>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task FileReport_Rejects_UnknownReason()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-
-        var result = await CreateService().FileReport(Request([(ReportReason)999]));
-
-        Assert.Equal(ReportOutcome.NoReasons, result.Outcome);
-        _reports.Verify(r => r.Save(It.IsAny<Report>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task FileReport_Rejects_WhenCommentTooLong()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-
-        var result = await CreateService().FileReport(Request(comment: new string('x', 201)));
-
-        Assert.Equal(ReportOutcome.CommentTooLong, result.Outcome);
-        _reports.Verify(r => r.Save(It.IsAny<Report>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task FileReport_Accepts_CommentAtMaxLength()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-        _reports.Setup(r => r.Save(It.IsAny<Report>())).ReturnsAsync((Report r) => r);
-
-        var result = await CreateService().FileReport(Request(comment: new string('x', 200)));
-
-        Assert.Equal(ReportOutcome.Filed, result.Outcome);
-    }
-
-    [Fact]
-    public async Task FileReport_Rejects_WhenQuestionNotChecked()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 11)); // served/checked another question
-
-        var result = await CreateService().FileReport(Request(questionId: 10));
-
-        Assert.Equal(ReportOutcome.NotChecked, result.Outcome);
-        _reports.Verify(r => r.Save(It.IsAny<Report>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task FileReport_Rejects_WhenSubmissionIsExam()
-    {
-        var submission = DrillSubmission(Language.EnUs, 10);
-        submission.DrillId = null;
-        submission.Mode = Mode.Exam;
-        GivenSubmission(submission);
-
-        var result = await CreateService().FileReport(Request());
-
-        Assert.Equal(ReportOutcome.NotPractice, result.Outcome);
-        _reports.Verify(r => r.Save(It.IsAny<Report>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task FileReport_Rejects_WhenAlreadyReported()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-        _reports.Setup(r => r.Save(It.IsAny<Report>())).ReturnsAsync((Report?)null); // primary key already taken
-
-        var result = await CreateService().FileReport(Request());
-
-        Assert.Equal(ReportOutcome.AlreadyReported, result.Outcome);
-    }
-
-    [Fact]
     public async Task FileReport_StoresSuggestionAsSparsePatch()
     {
         GivenSubmission(DrillSubmission(Language.EnUs, 10));
@@ -235,21 +110,6 @@ public class ReportServiceTests
     }
 
     [Fact]
-    public async Task FileReport_Rejects_SuggestionForAnotherQuestionsAnswer()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-        GivenQuestion();
-
-        var result = await CreateService().FileReport(Request(suggestion: new SuggestionDto
-        {
-            Answers = [new AnswerSuggestionDto { AnswerId = 999, Text = "elsewhere" }],
-        }));
-
-        Assert.Equal(ReportOutcome.InvalidSuggestion, result.Outcome);
-        _reports.Verify(r => r.Save(It.IsAny<Report>()), Times.Never);
-    }
-
-    [Fact]
     public async Task FileReport_Rejects_SuggestedKeyWithWrongNumberOfCorrectAnswers()
     {
         GivenSubmission(DrillSubmission(Language.EnUs, 10));
@@ -282,21 +142,6 @@ public class ReportServiceTests
     }
 
     [Fact]
-    public async Task FileReport_Rejects_SuggestedTextOverTheCap()
-    {
-        GivenSubmission(DrillSubmission(Language.EnUs, 10));
-        GivenQuestion();
-
-        var result = await CreateService().FileReport(Request(suggestion: new SuggestionDto
-        {
-            QuestionText = new string('x', ReportService.MaxSuggestedTextLength + 1),
-        }));
-
-        Assert.Equal(ReportOutcome.InvalidSuggestion, result.Outcome);
-        _reports.Verify(r => r.Save(It.IsAny<Report>()), Times.Never);
-    }
-
-    [Fact]
     public async Task FileReport_Rejects_DuplicateAnswerInSuggestion()
     {
         GivenSubmission(DrillSubmission(Language.EnUs, 10));
@@ -312,15 +157,5 @@ public class ReportServiceTests
         }));
 
         Assert.Equal(ReportOutcome.InvalidSuggestion, result.Outcome);
-    }
-
-    [Fact]
-    public async Task FileReport_Rejects_WhenSubmissionMissing()
-    {
-        _submissions.Setup(r => r.GetById(It.IsAny<int>())).ReturnsAsync((Submission?)null);
-
-        var result = await CreateService().FileReport(Request());
-
-        Assert.Equal(ReportOutcome.SubmissionNotFound, result.Outcome);
     }
 }

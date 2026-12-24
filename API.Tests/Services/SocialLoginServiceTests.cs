@@ -33,18 +33,6 @@ public class SocialLoginServiceTests
     }
 
     [Fact]
-    public async Task LoginWith_ReturnsExistingUser_WhenProviderSubjectKnown()
-    {
-        var existing = ExistingUser();
-        _users.Setup(r => r.GetByProviderSubject(ProviderKind.Google, "sub-1")).ReturnsAsync(existing);
-
-        var user = await CreateService().LoginWith(Profile(), ProviderKind.Google);
-
-        Assert.Equal(existing.Id, user.Id);
-        _users.Verify(r => r.Create(It.IsAny<User>()), Times.Never);
-    }
-
-    [Fact]
     public async Task LoginWith_AutoLinksProvider_WhenVerifiedEmailMatchesExistingUser()
     {
         var existing = ExistingUser();

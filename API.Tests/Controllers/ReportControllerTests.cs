@@ -28,6 +28,7 @@ public class ReportControllerTests
             DrillId = 3,
             Mode = Mode.Practice,
             Email = "anon@example.com",
+            Language = Language.PtBr,
             RecordedAnswers = [new RecordedAnswer { SubmissionId = 1, QuestionId = 10, SelectedAnswerIds = [42] }],
         });
         _reports.Setup(r => r.Save(It.IsAny<Report>())).ReturnsAsync((Report r) => r);
@@ -41,12 +42,19 @@ public class ReportControllerTests
     {
         GivenCheckedDrillSubmission();
 
-        var result = await CreateController().CreateReport(Request());
+        // 200 characters is the longest comment allowed.
+        var comment = new string('x', 200);
+        var result = await CreateController().CreateReport(
+            Request([ReportReason.WrongAnswerKey, ReportReason.Outdated, ReportReason.Outdated], comment));
 
         var response = Assert.IsType<ObjectResult>(result.Result);
         Assert.Equal(201, response.StatusCode);
         var dto = Assert.IsType<ReportResponseDto>(response.Value);
+        Assert.Equal((1, 10), (dto.SubmissionId, dto.QuestionId));
         Assert.Equal(ReportStatus.Open, dto.Status);
+        Assert.Equal(Language.PtBr, dto.Language); // from the Submission, not the request (ADR 0004)
+        Assert.Equal([ReportReason.WrongAnswerKey, ReportReason.Outdated], dto.Reasons);
+        Assert.Equal(comment, dto.Comment);
     }
 
     [Fact]

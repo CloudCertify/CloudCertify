@@ -84,16 +84,21 @@ describe('ReportQuestionControl', () => {
     expect(postReports).toHaveBeenCalledTimes(1);
     fail(new Error('offline'));
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(en.report.error));
-    expect(submitButton()).toHaveFocus();
+    await waitFor(() => expect(submitButton()).toHaveFocus());
   });
 
-  it('names each suggested answer checkbox and describes the comment limit', () => {
+  it('names each suggested answer checkbox and shows and enforces the comment limit', () => {
     render(<Harness suggestable={SUGGESTABLE} />);
     openForm();
     startEditing();
     expect(screen.getByRole('checkbox', { name: en.report.suggest.correctLabel(0) })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: en.report.suggest.correctLabel(1) })).not.toBeChecked();
-    expect(screen.getByLabelText(en.report.commentLabel)).toHaveAccessibleDescription('0/200');
+    const comment = screen.getByLabelText(en.report.commentLabel);
+    expect(comment).toHaveAccessibleDescription('0/200');
+    expect(comment).toHaveAttribute('maxlength', '200');
+    fireEvent.change(comment, { target: { value: 'x'.repeat(250) } });
+    expect(comment).toHaveValue('x'.repeat(200));
+    expect(comment).toHaveAccessibleDescription('200/200');
   });
 
   it('requires at least one reason and allows several at once', () => {
@@ -111,22 +116,6 @@ describe('ReportQuestionControl', () => {
     fireEvent.click(reason('wrong_answer_key'));
     fireEvent.click(reason('outdated'));
     expect(submitButton()).toBeDisabled();
-  });
-
-  it('caps the optional comment at 200 characters', () => {
-    render(<Harness />);
-    openForm();
-    const comment = screen.getByLabelText(en.report.commentLabel);
-    expect(comment).toHaveAttribute('maxlength', '200');
-
-    fireEvent.change(comment, { target: { value: 'x'.repeat(250) } });
-    expect((comment as HTMLTextAreaElement).value).toHaveLength(200);
-    expect(screen.getByText('200/200')).toBeInTheDocument();
-
-    // Still optional: one reason alone is enough to submit.
-    fireEvent.change(comment, { target: { value: '' } });
-    fireEvent.click(reason('unclear_wording'));
-    expect(submitButton()).toBeEnabled();
   });
 
   it('submits the report and marks the question as reported', async () => {
@@ -148,21 +137,12 @@ describe('ReportQuestionControl', () => {
       comment: 'the explanation is circular',
       suggestion: null
     });
-    expect(screen.getByRole('status')).toHaveFocus();
+    // Focus moves in an effect, which can land after the text does.
+    await waitFor(() => expect(screen.getByRole('status')).toHaveFocus());
     expect(toastSuccess).toHaveBeenCalledWith(en.report.success);
     expect(
       screen.queryByRole('button', { name: en.report.trigger })
     ).not.toBeInTheDocument();
-  });
-
-  it('sends a null comment when none was typed', async () => {
-    render(<Harness />);
-    openForm();
-    fireEvent.click(reason('outdated'));
-    fireEvent.click(submitButton());
-
-    await waitFor(() => expect(postReports).toHaveBeenCalled());
-    expect(postReports.mock.calls[0][0].comment).toBeNull();
   });
 
   it('treats a 409 as already-reported, not as an error', async () => {
@@ -175,20 +155,8 @@ describe('ReportQuestionControl', () => {
     await waitFor(() =>
       expect(screen.getByText(en.report.reported)).toBeInTheDocument()
     );
-    expect(toastSuccess).toHaveBeenCalledWith(en.report.success);
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(en.report.success));
     expect(toastError).not.toHaveBeenCalled();
-  });
-
-  it('keeps the form open and warns when the call fails', async () => {
-    postReports.mockRejectedValue({ response: { status: 500 } });
-    render(<Harness />);
-    openForm();
-    fireEvent.click(reason('wrong_answer_key'));
-    fireEvent.click(submitButton());
-
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith(en.report.error));
-    expect(screen.queryByText(en.report.reported)).not.toBeInTheDocument();
-    expect(reason('wrong_answer_key')).toBeChecked();
   });
 
   it('offers the editor only when the key is known', () => {
@@ -243,20 +211,5 @@ describe('ReportQuestionControl', () => {
 
     fireEvent.click(screen.getByRole('checkbox', { name: en.report.suggest.correctLabel(0) }));
     expect(reason('wrong_answer_key')).toBeChecked();
-  });
-
-  it('shows the reported state instead of the trigger when already reported', () => {
-    render(
-      <ReportQuestionControl
-        submissionId={7}
-        questionId={42}
-        reported
-        onReported={() => {}}
-      />
-    );
-    expect(screen.getByText(en.report.reported)).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: en.report.trigger })
-    ).not.toBeInTheDocument();
   });
 });

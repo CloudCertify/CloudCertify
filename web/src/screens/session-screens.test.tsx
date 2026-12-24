@@ -121,10 +121,14 @@ describe('session screens', () => {
   });
 
   it('Exam: shows only the verdict while the server sends no pass mark', () => {
-    given(exam, { status: 'finished', result: { ...result, passed: true } });
+    const unrated = { ...question, isCorrect: true, confidence: null, answers: [] };
+    given(exam, { status: 'finished', result: { ...result, passed: true, questions: [unrated] } });
     render(<QuizSessionPage />);
     expect(screen.getByText(en.attempt.verdict(true))).toBeInTheDocument();
     expect(screen.queryByText(/700/)).not.toBeInTheDocument();
+    // Nothing was rated, so there is no Confidence summary either.
+    expect(screen.queryByText(en.results.luckyGuesses)).not.toBeInTheDocument();
+    expect(screen.queryByText(en.results.misconceptions)).not.toBeInTheDocument();
   });
 
   it('Practice: follows the server verdict, not a score band', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { en } from '@/i18n/messages/en';
 import { useSound } from '@/lib/cue';
@@ -94,7 +94,9 @@ describe('ExamStrip as the Navigator', () => {
 
   it('ticks under the finger only while sound is on', () => {
     const vibrate = vi.fn();
+    // jsdom has no vibrate: add it for this test only.
     Object.defineProperty(navigator, 'vibrate', { value: vibrate, configurable: true });
+    onTestFinished(() => void Reflect.deleteProperty(navigator, 'vibrate'));
     const { strip } = renderStrip();
     fireEvent.pointerDown(strip, { pointerType: 'touch', clientX: 35, clientY: 20 });
     fireEvent.pointerMove(strip, { pointerType: 'touch', clientX: 72, clientY: 20 });
@@ -114,11 +116,6 @@ describe('QuestionCard in an Exam', () => {
     expect(screen.getByRole('slider', { name: en.navigator.landmark })).toHaveAttribute('aria-valuetext', en.navigator.questionLabel(2, true, true));
     fireEvent.click(screen.getByRole('button', { name: 'Finish Quiz' }));
     expect(onFinish).toHaveBeenCalledOnce();
-  });
-
-  it('keeps a single Finish on the last Question', () => {
-    render(<QuestionCard {...card} index={2} onFinish={() => {}} />);
-    expect(screen.getAllByRole('button', { name: 'Finish Quiz' })).toHaveLength(1);
   });
 });
 

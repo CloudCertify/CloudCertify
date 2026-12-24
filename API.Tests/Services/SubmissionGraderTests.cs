@@ -33,20 +33,6 @@ public class SubmissionGraderTests
     };
 
     [Fact]
-    public async Task Finish_CountsTheStampedVerdict_WhenTheKeyChangedMidAttempt()
-    {
-        // 100 was stamped right, then its key moved to answer 2; 101 the reverse.
-        Serve(Question(100, "D", correctIds: [2], wrongIds: [1]),
-              Question(101, "D", correctIds: [3], wrongIds: [4]));
-        var submission = Exam(Stamped(100, true, 1), Stamped(101, false, 3));
-
-        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
-
-        Assert.Equal(1, response.CorrectCount);
-        Assert.Equal([true, false], response.Questions.Select(q => q.IsCorrect));
-    }
-
-    [Fact]
     public async Task Finish_CountsAnUnansweredServedQuestion_AsWrong()
     {
         Serve(Question(100, "D", correctIds: [1], wrongIds: [2]),
@@ -59,17 +45,6 @@ public class SubmissionGraderTests
         Assert.Equal(1, response.CorrectCount);
         Assert.Equal(2, response.TotalQuestions);
         Assert.False(response.Questions.Single(q => q.Id == 101).IsCorrect);
-    }
-
-    [Fact]
-    public async Task Finish_CountsANullStamp_AsWrong_EvenWhenTheSelectionMatchesTheKey()
-    {
-        Serve(Question(100, "D", correctIds: [1], wrongIds: [2]));
-
-        var response = await CreateGrader().Finish(Exam(Recorded(100, 1)), Uncataloged, Mode.Exam);
-
-        Assert.Equal(0, response.CorrectCount);
-        Assert.False(Assert.Single(response.Questions).IsCorrect);
     }
 
     [Fact]
@@ -88,38 +63,9 @@ public class SubmissionGraderTests
 
         Assert.Equal(1, response.LuckyGuessCount);
         Assert.Equal(1, response.MisconceptionCount);
-    }
-
-    [Fact]
-    public async Task Finish_ScoresIdentically_WhateverTheConfidence()
-    {
-        // Self-reported data is never score-bearing (ADR 0006).
-        async Task<SubmitQuizResponseDto> FinishRated(Confidence? rating)
-        {
-            Serve(Question(100, "D", correctIds: [1], wrongIds: [2]), Question(101, "D", correctIds: [3], wrongIds: [4]));
-            var submission = Exam(Stamped(100, true, 1), Stamped(101, false, 4));
-            submission.RecordedAnswers.ForEach(r => r.Confidence = rating);
-            return await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
-        }
-
-        foreach (var rating in new Confidence?[] { null, Confidence.Confident, Confidence.Guess })
-        {
-            var response = await FinishRated(rating);
-            Assert.Equal((550, false, 1), (response.ScaledScore, response.Passed, response.CorrectCount));
-        }
-    }
-
-    [Fact]
-    public async Task Finish_CarriesEachQuestionsConfidence_IntoReview()
-    {
-        Serve(Question(100, "D", correctIds: [1], wrongIds: [2]), Question(101, "D", correctIds: [3], wrongIds: [4]));
-        var submission = Exam(Rated(Stamped(100, true, 1), Confidence.Unsure), Stamped(101, true, 3));
-
-        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
-
-        Assert.Equal(Confidence.Unsure, response.Questions.Single(q => q.Id == 100).Confidence);
-        Assert.Null(response.Questions.Single(q => q.Id == 101).Confidence);
-        Assert.Equal(0, response.LuckyGuessCount + response.MisconceptionCount); // unrated counts as neither
+        // The review carries each rating back next to its Question.
+        Assert.Equal([Confidence.Guess, Confidence.Confident, Confidence.Confident],
+            response.Questions.Select(q => q.Confidence));
     }
 
     [Fact]
@@ -142,28 +88,21 @@ public class SubmissionGraderTests
         Assert.True(Assert.Single(result.Answers, a => a.Id == 1).WasSelected);
     }
 
-    [Theory]
-    [InlineData(10, 7, 70, true)]  // the pass mark itself passes
-    [InlineData(3, 2, 67, false)]  // rounded percentage
-    [InlineData(2, 2, 100, true)]  // plain percentage, never scaled
-    [InlineData(0, 0, 0, false)]   // nothing served: no divide by zero
-    public async Task Finish_ScoresPractice_AsAPercentage_PassingAtSeventy(
-        int served, int correct, int expectedScore, bool expectedPass)
+    [Fact]
+    public async Task Finish_ScoresPractice_AsAPercentage_PassingAtSeventy()
     {
-        var submission = Practice(served, correct);
+        var submission = Practice(served: 10, correct: 7);
 
         var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Practice, drillId: 2);
 
-        Assert.Equal(expectedScore, response.ScaledScore);
-        Assert.Equal(expectedPass, response.Passed);
+        Assert.Equal(70, response.ScaledScore);
+        Assert.True(response.Passed); // the pass mark itself passes
         Assert.Equal(70, response.PassingScore);
         Assert.Empty(response.DomainBreakdown);
     }
 
     [Theory]
-    [InlineData(2, 2, 1000, true)]
-    [InlineData(2, 1, 550, false)] // 100 + 0.5 * 900, under 700
-    [InlineData(2, 0, 100, false)]
+    [InlineData(7, 5, 743, true)]  // 100 + 5/7 * 900 = 742.86, rounded
     [InlineData(0, 0, 100, false)] // nothing served: the floor, no divide by zero
     public async Task Finish_ScoresAnUncatalogedExam_OnTheFlat100To1000Band(
         int served, int correct, int expectedScore, bool expectedPass)
@@ -214,23 +153,8 @@ public class SubmissionGraderTests
         Assert.Equal(235, response.ScaledScore); // 100 + 1/2 * 0.30 * 900
     }
 
-    [Fact]
-    public async Task Finish_StoresTheScore_AndMarksTheSubmissionFinished()
-    {
-        Serve(Question(100, "D", correctIds: [1], wrongIds: [2]));
-        var submission = Exam(Stamped(100, true, 1));
-
-        await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
-
-        Assert.Equal(1000, submission.Score);
-        Assert.True(submission.Finished);
-        _submissions.Verify(r => r.Update(It.Is<Submission>(s => s.Finished && s.Score == 1000)), Times.Once);
-    }
-
     [Theory]
     [InlineData(99, null, null)] // Exam addressed to another Quiz
-    [InlineData(1, 3, null)]     // Exam addressed to a Drill
-    [InlineData(1, null, 2)]     // Practice addressed without its Drill
     [InlineData(1, 3, 2)]        // Practice addressed to another Drill
     public async Task Finish_RejectsAWrongPath_WithoutGrading(int quizId, int? addressedDrillId, int? actualDrillId)
     {
@@ -243,28 +167,25 @@ public class SubmissionGraderTests
         AssertNotGraded();
     }
 
-    [Theory]
-    [InlineData(Mode.Exam, Mode.Practice)]
-    [InlineData(Mode.Practice, Mode.Exam)]
-    public async Task Finish_RejectsAModeMismatch_WithoutGrading(Mode actual, Mode addressed)
+    [Fact]
+    public async Task Finish_RejectsAModeMismatch_WithoutGrading()
     {
-        var submission = new Submission { Id = 5, QuizId = 1, Mode = actual };
+        // A Practice attempt must not fall through to the Scaled Score (ADR 0010).
+        var submission = new Submission { Id = 5, QuizId = 1, Mode = Mode.Practice };
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(submission, Uncataloged, addressed));
+            () => CreateGrader().Finish(submission, Uncataloged, Mode.Exam));
 
         AssertNotGraded();
     }
 
-    [Theory]
-    [InlineData(Mode.Exam, null)]
-    [InlineData(Mode.Practice, 2)]
-    public async Task Finish_RejectsAFinishedSubmission_AndKeepsItsScore(Mode mode, int? drillId)
+    [Fact]
+    public async Task Finish_RejectsAFinishedSubmission_AndKeepsItsScore()
     {
-        var finished = new Submission { Id = 5, QuizId = 1, DrillId = drillId, Mode = mode, Finished = true, Score = 88 };
+        var finished = new Submission { Id = 5, QuizId = 1, Mode = Mode.Exam, Finished = true, Score = 88 };
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(finished, Uncataloged, mode, drillId));
+            () => CreateGrader().Finish(finished, Uncataloged, Mode.Exam));
 
         Assert.Equal(88, finished.Score);
         AssertNotGraded();

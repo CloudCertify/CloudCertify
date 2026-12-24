@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import axios from 'axios';
-import type { InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError } from 'axios';
+import type { AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { apiClient } from '@/http/axios-instance';
 import { registerAuthInterceptor } from './interceptor';
-import { clearToken, setToken } from './token';
+import { getToken, setToken } from './token';
 
 function makeJwt(payload: object): string {
   const b64 = (obj: object) =>
@@ -36,24 +36,22 @@ beforeAll(() => {
   registerAuthInterceptor();
 });
 
-describe('auth request interceptor', () => {
-  it('attaches Bearer header when a valid token is stored', async () => {
-    const token = makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
-    setToken(token);
-    const config = await runRequestInterceptors();
-    expect(config.headers.get('Authorization')).toBe(`Bearer ${token}`);
-  });
-
-  it('sends no header when anonymous', async () => {
-    clearToken();
-    const config = await runRequestInterceptors();
-    expect(config.headers.get('Authorization')).toBeFalsy();
-  });
-
+describe('auth interceptor', () => {
   it('sends no header and drops the token when expired', async () => {
     setToken(makeJwt({ exp: Math.floor(Date.now() / 1000) - 3600 }));
     const config = await runRequestInterceptors();
     expect(config.headers.get('Authorization')).toBeFalsy();
     expect(localStorage.getItem('cloudcertify:token')).toBeNull();
+  });
+
+  it('drops the session when the API answers 401', async () => {
+    setToken(makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 }));
+    const unauthorized = new AxiosError('Unauthorized', undefined, undefined, undefined, {
+      status: 401
+    } as AxiosResponse);
+    await expect(
+      apiClient.get('/me', { adapter: () => Promise.reject(unauthorized) })
+    ).rejects.toBe(unauthorized);
+    expect(getToken()).toBeNull();
   });
 });

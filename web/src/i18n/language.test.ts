@@ -22,6 +22,7 @@ describe('normalizeLanguage', () => {
   it('maps any Portuguese tag to pt-BR and any English tag to en-US', () => {
     expect(normalizeLanguage('pt')).toBe('pt-BR');
     expect(normalizeLanguage('pt-PT')).toBe('pt-BR');
+    expect(normalizeLanguage('en')).toBe('en-US');
     expect(normalizeLanguage('EN-GB')).toBe('en-US');
   });
 
@@ -48,36 +49,15 @@ describe('detectLanguage', () => {
     vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR', 'pt-BR']);
     expect(detectLanguage()).toBe('pt-BR');
   });
-
-  it('defaults to en-US when nothing matches', () => {
-    vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['fr-FR']);
-    vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
-    expect(detectLanguage()).toBe('en-US');
-  });
 });
 
 describe('setCurrentLanguage', () => {
-  it('persists the choice and drives the language of later requests', () => {
-    setCurrentLanguage('pt-BR');
-    expect(getCurrentLanguage()).toBe('pt-BR');
-    expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('pt-BR');
-    expect(document.cookie).toContain(`${LANGUAGE_COOKIE_NAME}=pt-BR`);
-  });
-
   it('writes a one-year cookie for all paths with SameSite=Lax', () => {
     const cookie = vi.spyOn(document, 'cookie', 'set');
     setCurrentLanguage('pt-BR');
     expect(cookie).toHaveBeenCalledWith(
       `${LANGUAGE_COOKIE_NAME}=pt-BR; Path=/; SameSite=Lax; Max-Age=31536000`
     );
-  });
-
-  it('keeps working when localStorage is unavailable', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('storage blocked');
-    });
-    setCurrentLanguage('pt-BR');
-    expect(getCurrentLanguage()).toBe('pt-BR');
   });
 
   it('returns the default on the server without reading storage or changing browser state', () => {

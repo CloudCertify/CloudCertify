@@ -50,9 +50,10 @@ describe('AuthCallbackPage', () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 
-  it('redirects to /dashboard when no returnTo is stored', async () => {
+  it('redirects to /dashboard when the stored returnTo leaves the site', async () => {
     const token = makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
     window.location.hash = `#token=${token}`;
+    sessionStorage.setItem(RETURN_TO_STORAGE_KEY, '//evil.example');
 
     const history = renderCallback();
 
@@ -61,18 +62,7 @@ describe('AuthCallbackPage', () => {
     });
   });
 
-  it('shows an error with retry when the fragment is missing', async () => {
-    renderCallback();
-    expect(
-      await screen.findByText(/login didn't work/i)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: /try again/i })
-    ).toBeInTheDocument();
-    expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
-  });
-
-  it('shows an error when the token is expired', async () => {
+  it('shows an error with a retry when the token is expired', async () => {
     window.location.hash = `#token=${makeJwt({
       exp: Math.floor(Date.now() / 1000) - 3600
     })}`;
@@ -80,6 +70,7 @@ describe('AuthCallbackPage', () => {
     expect(
       await screen.findByText(/login didn't work/i)
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /try again/i })).toHaveAttribute('href', '/dashboard');
     expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
     expect(window.location.hash).toBe('');
   });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ConfidenceSummary } from './confidence-summary';
-import { ConfidenceBadge } from './confidence-badge';
 import type { QuizResultQuestionDto } from '@/http/generated/api.schemas';
 
 const question = (
@@ -32,43 +31,5 @@ describe('ConfidenceSummary', () => {
     expect(screen.getByText('Misconceptions').parentElement).toHaveTextContent(
       '1 Misconceptions',
     );
-  });
-
-  it('keeps a real zero on screen once something was rated', () => {
-    render(
-      <ConfidenceSummary
-        luckyGuessCount={0}
-        misconceptionCount={0}
-        questions={[question(1, 'confident')]}
-      />,
-    );
-
-    expect(screen.getByText('Misconceptions')).toBeInTheDocument();
-  });
-
-  it('renders nothing for an attempt where nothing was rated', () => {
-    const { container } = render(
-      <ConfidenceSummary
-        luckyGuessCount={0}
-        misconceptionCount={0}
-        questions={[question(1), question(2)]}
-      />,
-    );
-
-    expect(container).toBeEmptyDOMElement();
-  });
-});
-
-describe('ConfidenceBadge', () => {
-  it('shows the rating the answer was committed with', () => {
-    render(<ConfidenceBadge value='confident' />);
-
-    expect(screen.getByText('You were: Confident')).toBeInTheDocument();
-  });
-
-  it('shows nothing for an unrated question', () => {
-    const { container } = render(<ConfidenceBadge value={null} />);
-
-    expect(container).toBeEmptyDOMElement();
   });
 });

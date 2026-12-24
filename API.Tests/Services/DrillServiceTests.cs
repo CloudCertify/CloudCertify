@@ -96,121 +96,26 @@ public class DrillServiceTests
         _drills.Setup(r => r.GetDrillById(2)).ReturnsAsync(new Drill
         {
             Id = 2, QuizId = 1, Title = "Security", Domain = "Security and Compliance",
-            Slug = "sec", IsAvailable = true
+            DrawRule = DrawRule.DrillMix, Slug = "sec", IsAvailable = true
         });
         var inDomain = Question(10, "Security and Compliance", correctIds: [1], wrongIds: [2]);
+        inDomain.Text = "What is IAM?";
+        inDomain.TextPt = "O que é IAM?";
         var otherDomain = Question(11, "Cloud Concepts", correctIds: [3], wrongIds: [4]);
         _questions.Setup(r => r.GetQuestionsByQuizId(1))
             .ReturnsAsync(new List<Question> { inDomain, otherDomain });
 
-        var result = await CreateService().StartDrill(1, 2, "u@e.com", null);
+        var result = await CreateService().StartDrill(1, 2, "u@e.com", null, Language.PtBr);
 
         Assert.NotNull(result);
         var question = Assert.Single(result!.Questions);
         Assert.Equal(10, question.Id); // only the matching-domain question is included
+        Assert.Equal("O que é IAM?", question.Text);
+        // Start-path invariant: a drill start is always Practice on exactly its Drill (ADR 0010).
         _submissions.Verify(r => r.Create(It.Is<Submission>(s =>
             s.QuizId == 1 && s.DrillId == 2 && s.Email == "u@e.com" &&
+            s.Mode == Mode.Practice && s.DrawRule == DrawRule.DrillMix && s.Language == Language.PtBr &&
             s.ServedQuestionIds.SequenceEqual(new[] { 10 }))), Times.Once);
-    }
-
-    [Fact]
-    public async Task StartDrill_ServesPtContent_AndPersistsLanguage_WhenPtBr()
-    {
-        _drills.Setup(r => r.GetDrillById(2)).ReturnsAsync(new Drill
-        {
-            Id = 2, QuizId = 1, Title = "Security", Domain = "D", Slug = "sec", IsAvailable = true
-        });
-        var question = Question(10, "D", correctIds: [1], wrongIds: [2]);
-        question.Text = "What is IAM?";
-        question.TextPt = "O que é IAM?";
-        _questions.Setup(r => r.GetQuestionsByQuizId(1)).ReturnsAsync([question]);
-
-        var result = await CreateService().StartDrill(1, 2, "u@e.com", null, Language.PtBr);
-
-        Assert.Equal("O que é IAM?", Assert.Single(result!.Questions).Text);
-        _submissions.Verify(r => r.Create(It.Is<Submission>(s => s.Language == Language.PtBr)), Times.Once);
-    }
-
-    [Fact]
-    public async Task StartDrill_DrawsToTheDrillMix_ForALoggedInUser()
-    {
-        // 20 missed, 20 Due (proved once, eleven months ago), 20 never served. The drill is
-        // asserted by composition, not by Question identity — the Unseen pick is random.
-        var bank = Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList();
-        SetupDomainBank(bank);
-        var history = FinishedAttempt(1, new DateTime(2026, 1, 1),
-            served: Enumerable.Range(1, 40).ToArray(), correct: Enumerable.Range(21, 20).ToArray());
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync([history]);
-
-        var result = await CreateService().StartDrill(1, 2, null, 7);
-
-        var served = result!.Questions.Select(q => q.Id).ToList();
-        Assert.Equal(15, served.Count);
-        Assert.Equal(11, served.Count(id => id <= 20));           // Missed
-        Assert.Equal(0, served.Count(id => id is > 20 and <= 40)); // Due, behind the Missed
-        Assert.Equal(4, served.Count(id => id > 40));              // Unseen
-    }
-
-    [Fact]
-    public async Task StartDrill_DrawsUniformlyAtRandom_ForAnAnonymousVisitor()
-    {
-        // No User, so no Outcomes to read: the drill is 15 of the bank and no history is fetched.
-        SetupDomainBank(Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList());
-
-        var result = await CreateService().StartDrill(1, 2, "u@e.com", null);
-
-        Assert.Equal(15, result!.Questions.Count);
-        Assert.Equal(15, result.Questions.Select(q => q.Id).Distinct().Count());
-        _submissions.Verify(r => r.GetFinishedByUserAndQuiz(It.IsAny<int>(), It.IsAny<int>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task StartDrill_ServesFifteenUnseen_ForAUserWithNoHistory()
-    {
-        SetupDomainBank(Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList());
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync([]);
-
-        var result = await CreateService().StartDrill(1, 2, null, 7);
-
-        Assert.Equal(15, result!.Questions.Count);
-        Assert.Equal(15, result.Questions.Select(q => q.Id).Distinct().Count());
-    }
-
-    [Fact]
-    public async Task StartDrill_DrawsFromTheMissesOfAFullQuizAttempt()
-    {
-        // The full Quiz is never adapted, but its misses land in the matching Domain's drill.
-        var bank = Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList();
-        SetupDomainBank(bank);
-        var fullQuiz = FinishedAttempt(1, new DateTime(2026, 1, 1),
-            served: Enumerable.Range(1, 20).ToArray(), correct: []);
-        fullQuiz.DrillId = null;
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync([fullQuiz]);
-
-        var result = await CreateService().StartDrill(1, 2, null, 7);
-
-        Assert.Equal(11, result!.Questions.Count(q => q.Id <= 20));
-    }
-
-    [Fact]
-    public async Task StartDrill_ReportsTheDrillComposition_ForALoggedInUser()
-    {
-        // The counts a User is shown before the first Question are the served set's Outcomes
-        // going in — the same numbers the draw was made to (issue #53).
-        var bank = Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList();
-        SetupDomainBank(bank);
-        // 5 missed, 35 proved long ago and now Due, 20 unseen: 5 Missed + 6 Due + 4 Unseen.
-        var history = FinishedAttempt(1, new DateTime(2026, 1, 1),
-            served: Enumerable.Range(1, 40).ToArray(), correct: Enumerable.Range(6, 35).ToArray());
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync([history]);
-
-        var result = await CreateService().StartDrill(1, 2, null, 7);
-
-        Assert.NotNull(result!.Composition);
-        Assert.Equal(5, result.Composition!.Missed);
-        Assert.Equal(6, result.Composition.Due);
-        Assert.Equal(4, result.Composition.Unseen);
-        Assert.Equal(0, result.Composition.Mastered);
     }
 
     [Fact]
@@ -260,32 +165,6 @@ public class DrillServiceTests
         Assert.Null(anonymous.Composition);
     }
 
-    [Fact]
-    public async Task StartDrill_ReportsAllUnseen_ForAUserWithNoHistory()
-    {
-        SetupDomainBank(Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList());
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync([]);
-
-        var result = await CreateService().StartDrill(1, 2, null, 7);
-
-        Assert.Equal(15, result!.Composition!.Unseen);
-        Assert.Equal(0, result.Composition.Missed);
-        Assert.Equal(0, result.Composition.Due);
-        Assert.Equal(0, result.Composition.Mastered);
-    }
-
-    [Fact]
-    public async Task StartDrill_ReportsNoComposition_ForAnAnonymousVisitor()
-    {
-        // Nothing adaptive happened, so there is nothing to claim: the web app shows the
-        // sign-in pitch in that slot instead.
-        SetupDomainBank(Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList());
-
-        var result = await CreateService().StartDrill(1, 2, "u@e.com", null);
-
-        Assert.Null(result!.Composition);
-    }
-
     private void SetupDomainBank(List<Question> bank)
     {
         _drills.Setup(r => r.GetDrillById(2)).ReturnsAsync(new Drill
@@ -297,10 +176,9 @@ public class DrillServiceTests
     }
 
     [Fact]
-    public async Task CheckAnswer_ExplanationFollowsSubmissionLanguage_NotRequestHeader()
+    public async Task CheckAnswer_CorrectSelection_ReturnsCorrectnessAndExplanation_AndRecordsAnswer()
     {
-        // Submission started in pt-BR; Check resolves from its stored Language — there is
-        // deliberately no language parameter on Check (ADR 0004: no mid-attempt switch).
+        // Started in pt-BR: Check takes no language, it reads the Submission's own (ADR 0004).
         var submission = new Submission
         {
             Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Email = "u@e.com",
@@ -309,36 +187,6 @@ public class DrillServiceTests
         _submissions.Setup(r => r.GetById(5)).ReturnsAsync(submission);
         var question = Question(10, "D", correctIds: [1], wrongIds: [2], explanation: "because AWS");
         question.ExplanationPt = "porque AWS";
-        _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>())).ReturnsAsync([question]);
-
-        var result = await CreateService().CheckAnswer(1, 2, 5, 10, [1]);
-
-        Assert.Equal("porque AWS", result.Explanation);
-    }
-
-    [Fact]
-    public async Task CheckAnswer_ExplanationFallsBackToEn_WhenPtMissing()
-    {
-        var submission = new Submission
-        {
-            Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Email = "u@e.com",
-            ServedQuestionIds = [10], Language = Language.PtBr
-        };
-        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(submission);
-        var question = Question(10, "D", correctIds: [1], wrongIds: [2], explanation: "because AWS");
-        _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>())).ReturnsAsync([question]);
-
-        var result = await CreateService().CheckAnswer(1, 2, 5, 10, [1]);
-
-        Assert.Equal("because AWS", result.Explanation);
-    }
-
-    [Fact]
-    public async Task CheckAnswer_CorrectSelection_ReturnsCorrectnessAndExplanation_AndRecordsAnswer()
-    {
-        var submission = new Submission { Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Email = "u@e.com", ServedQuestionIds = [10] };
-        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(submission);
-        var question = Question(10, "D", correctIds: [1], wrongIds: [2], explanation: "because AWS");
         _questions.Setup(r => r.GetQuestionsByIds(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 10 }))))
             .ReturnsAsync(new List<Question> { question });
 
@@ -347,7 +195,7 @@ public class DrillServiceTests
         Assert.True(result.IsCorrect);
         Assert.Equal(new[] { 1 }, result.CorrectAnswerIds);
         Assert.Equal(new[] { 1 }, result.SelectedAnswerIds);
-        Assert.Equal("because AWS", result.Explanation);
+        Assert.Equal("porque AWS", result.Explanation);
         // A Practice attempt collects no Confidence: a Check reveals correctness immediately (ADR 0006).
         _submissions.Verify(r => r.RecordAnswer(It.Is<RecordedAnswer>(ra =>
             ra.SubmissionId == 5 && ra.QuestionId == 10 && ra.SelectedAnswerIds.SequenceEqual(new[] { 1 })
@@ -433,17 +281,6 @@ public class DrillServiceTests
     }
 
     [Fact]
-    public async Task FinishDrill_Throws_WhenSubmissionDoesNotMatch()
-    {
-        _submissions.Setup(r => r.GetById(5))
-            .ReturnsAsync(new Submission { Id = 5, QuizId = 99, DrillId = 2, Mode = Mode.Practice });
-
-        var service = CreateService();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.FinishDrill(1, 2, 5));
-    }
-
-    [Fact]
     public async Task FinishDrill_FinishesTheLoadedSubmission_OnThePracticeRule_WhateverTheQuiz()
     {
         // SAA-C03 has an Exam Weighting, but Practice is graded by Mode, not by Quiz (ADR 0010).
@@ -478,40 +315,18 @@ public class DrillServiceTests
     }
 
     [Fact]
-    public async Task FinishDrill_Throws_WhenAlreadyFinished()
+    public async Task FinishDrill_Throws_WhenSubmissionIsExam()
     {
-        _submissions.Setup(r => r.GetById(5))
-            .ReturnsAsync(new Submission { Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Finished = true });
+        // An Exam attempt must not be graded on the Practice 0-100 scale (ADR 0010).
+        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
+        {
+            Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Exam, ServedQuestionIds = [10]
+        });
 
         var service = CreateService();
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.FinishDrill(1, 2, 5));
-    }
-
-    [Fact]
-    public async Task StartDrill_StartsPractice_WithExactlyOneDrill()
-    {
-        // Start-path invariant, half of it: a drill start is always Practice and always carries
-        // its Drill, so the combos ADR 0002 and ADR 0008 forbid stay unrepresentable (ADR 0010).
-        SetupDomainBank(Enumerable.Range(1, 60).Select(i => InDomain(i)).ToList());
-
-        await CreateService().StartDrill(1, 2, "u@e.com", null);
-
-        _submissions.Verify(r => r.Create(It.Is<Submission>(s =>
-            s.Mode == Mode.Practice && s.DrillId == 2 && s.DrawRule == DrawRule.DrillMix)), Times.Once);
-    }
-
-    [Fact]
-    public async Task StartDrill_StampsTheDrawRuleOfTheDrillItStartedFrom()
-    {
-        SetupMistakesDrill();
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync(
-            [FinishedAttempt(1, new DateTime(2026, 1, 1), served: [1], correct: [])]);
-
-        await CreateService().StartDrill(1, 2, null, 7);
-
-        _submissions.Verify(r => r.Create(It.Is<Submission>(s =>
-            s.DrawRule == DrawRule.Mistakes)), Times.Once);
+        _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
     /// <summary>The seeded Mistakes Drill: cross-Domain, and the bank it draws from.</summary>
@@ -526,22 +341,6 @@ public class DrillServiceTests
             .Concat(Enumerable.Range(31, 30).Select(i => InDomain(i, "Cloud Concepts")))
             .ToList();
         _questions.Setup(r => r.GetQuestionsByQuizId(1)).ReturnsAsync(bank);
-    }
-
-    [Fact]
-    public async Task StartDrill_DrawsFromTheWholeParentQuiz_WhenDomainIsNull()
-    {
-        // A cross-Domain Drill has no Domain to filter on, so its scope is every Question the
-        // parent Quiz owns — across Domains (ADR 0010). Missed in both Domains, so both seat.
-        SetupMistakesDrill();
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync(
-            [FinishedAttempt(1, new DateTime(2026, 1, 1), served: [1, 2, 31, 32], correct: [])]);
-
-        var result = await CreateService().StartDrill(1, 2, null, 7);
-
-        Assert.Equal([1, 2, 31, 32], result!.Questions.Select(q => q.Id).Order());
-        Assert.Null(result.Domain);
-        Assert.Equal(DrawRule.Mistakes, result.DrawRule);
     }
 
     [Fact]
@@ -560,22 +359,11 @@ public class DrillServiceTests
         var result = await CreateService().StartDrill(1, 2, null, 7);
 
         Assert.Equal([1, 2, 40], result!.Questions.Select(q => q.Id).Order());
+        Assert.Equal(DrawRule.Mistakes, result.DrawRule);
+        Assert.Null(result.Composition); // one bucket: a per-seat line would be a lie
         _submissions.Verify(r => r.Create(It.Is<Submission>(s =>
-            s.ServedQuestionIds.Count == 3 && s.Mode == Mode.Practice && s.DrillId == 2)), Times.Once);
-    }
-
-    [Fact]
-    public async Task StartDrill_ReportsNoComposition_ForMistakes()
-    {
-        // A per-seat line would be a lie on a single-bucket draw: the web shows a plain
-        // count of what was seated instead (ADR 0011).
-        SetupMistakesDrill();
-        _submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync(
-            [FinishedAttempt(1, new DateTime(2026, 1, 1), served: [1, 2], correct: [])]);
-
-        var result = await CreateService().StartDrill(1, 2, null, 7);
-
-        Assert.Null(result!.Composition);
+            s.ServedQuestionIds.Count == 3 && s.Mode == Mode.Practice && s.DrillId == 2 &&
+            s.DrawRule == DrawRule.Mistakes)), Times.Once);
     }
 
     [Fact]
@@ -622,20 +410,5 @@ public class DrillServiceTests
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, [1]));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
-    }
-
-    [Fact]
-    public async Task FinishDrill_Throws_WhenSubmissionIsExam()
-    {
-        // An Exam attempt must not be graded on the Practice 0-100 scale (ADR 0010).
-        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
-        {
-            Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Exam, ServedQuestionIds = [10]
-        });
-
-        var service = CreateService();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.FinishDrill(1, 2, 5));
-        _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 }

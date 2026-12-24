@@ -16,6 +16,7 @@ describe('sample Quiz localization', () => {
     expect(screen.getByRole('group', { name: pt.demoQuiz[0].question })).toBeInTheDocument();
     const answer = screen.getByRole('button', { name: pt.demoQuiz[0].options[0] });
     expect(answer).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', String((1 / pt.demoQuiz.length) * 100));
     fireEvent.click(answer);
     expect(answer).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: pt.common.next }));

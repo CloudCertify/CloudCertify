@@ -5,27 +5,42 @@ using Newtonsoft.Json;
 
 namespace API.Tests.Services;
 
+/// <summary>
+/// The seeder reads its banks from the application's base directory, so each test points that at a
+/// temporary folder of its own: no test, and no other run of the suite, shares the files. The base
+/// directory is process-wide, hence a collection that never runs next to another.
+/// </summary>
+[Collection(nameof(OwnsTheBaseDirectory))]
 public class QuizCatalogSeederTests : IDisposable
 {
+    private const string BaseDirectoryKey = "APP_CONTEXT_BASE_DIRECTORY";
+
     private static readonly string[] SeededFileSlugs =
         ["clf-c02", "dva-c02", "soa-c03", "saa-c03", "ans-c01", "scs-c03"];
 
-    private readonly string _questionsDir =
-        Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "External", "questions");
+    private readonly object? _originalBaseDirectory = AppContext.GetData(BaseDirectoryKey);
+    private readonly DirectoryInfo _baseDir = Directory.CreateTempSubdirectory("seeder-tests-");
+    private readonly string _questionsDir;
 
     private readonly InMemoryQuizRepository _quizzes = new();
     private readonly InMemoryDrillRepository _drills = new();
 
     public QuizCatalogSeederTests()
     {
-        Directory.CreateDirectory(_questionsDir);
+        AppContext.SetData(BaseDirectoryKey, _baseDir.FullName);
+        _questionsDir = Directory.CreateDirectory(
+            Path.Combine(_baseDir.FullName, "External", "questions")).FullName;
         foreach (var slug in SeededFileSlugs)
         {
             WriteQuestionsFile(slug, BuildQuestionPayloads("Domain A", "Domain B"));
         }
     }
 
-    public void Dispose() => Directory.Delete(_questionsDir, recursive: true);
+    public void Dispose()
+    {
+        AppContext.SetData(BaseDirectoryKey, _originalBaseDirectory);
+        _baseDir.Delete(recursive: true);
+    }
 
     private QuizCatalogSeeder CreateSeeder() => new(_quizzes, _drills);
 
@@ -43,7 +58,7 @@ public class QuizCatalogSeederTests : IDisposable
             SelectCount = 1,
             Domain = domain,
             Difficulty = "hard",
-            Answers = [new AnswerPayload { Text = "Yes", IsCorrect = true }]
+            Answers = [new AnswerPayload { Text = "Yes", IsCorrect = true }, new AnswerPayload { Text = "No" }]
         }).ToList();
     }
 
@@ -56,42 +71,20 @@ public class QuizCatalogSeederTests : IDisposable
         var clf = _quizzes.Store.Single(q => q.Slug == "CLF-C02");
         Assert.Equal(2, clf.Questions.Count);
         Assert.All(clf.Questions, q => Assert.Equal(QuestionDifficulty.Hard, q.Difficulty));
+        Assert.All(clf.Questions, q => Assert.Equal("Yes", Assert.Single(q.Answers, a => a.IsCorrect).Text));
         Assert.NotNull(clf.QuestionsHash);
 
-        // One drill per distinct domain per quiz with a questions file, plus Mix and Mistakes.
-        var clfDrills = _drills.Store.Where(s => s.QuizId == clf.Id).ToList();
-        Assert.Equal(4, clfDrills.Count);
-        Assert.Contains(clfDrills, s => s.Slug == "CLF-C02-domain-a");
+        // One drill per distinct Domain, plus a Mix and a Mistakes that run across the parent Quiz
+        // and so carry no Domain (ADR 0010, ADR 0011, ADR 0013).
+        Assert.Equal(
+        [
+            ("CLF-C02-domain-a", "Domain A (CLF-C02)", "Domain A", DrawRule.DrillMix, true),
+            ("CLF-C02-domain-b", "Domain B (CLF-C02)", "Domain B", DrawRule.DrillMix, true),
+            ("CLF-C02-mistakes", "Mistakes (CLF-C02)", null, DrawRule.Mistakes, true),
+            ("CLF-C02-mix", "Mix", null, DrawRule.DrillMix, true),
+        ], _drills.Store.Where(s => s.QuizId == clf.Id).OrderBy(s => s.Slug, StringComparer.Ordinal)
+            .Select(s => (s.Slug, s.Title, s.Domain, s.DrawRule, s.IsAvailable)));
         Assert.Equal(SeededFileSlugs.Length * 4, _drills.Store.Count);
-    }
-
-    [Fact]
-    public async Task SeedCatalog_SeedsOneCrossDomainMistakesDrill_PerQuiz()
-    {
-        await CreateSeeder().SeedCatalog();
-
-        var clf = _quizzes.Store.Single(q => q.Slug == "CLF-C02");
-        var mistakes = Assert.Single(_drills.Store, s => s.QuizId == clf.Id && s.DrawRule == DrawRule.Mistakes);
-
-        Assert.Equal("CLF-C02-mistakes", mistakes.Slug);
-        Assert.Equal("Mistakes (CLF-C02)", mistakes.Title);
-        Assert.Null(mistakes.Domain); // the review runs across the parent Quiz (ADR 0010)
-        Assert.True(mistakes.IsAvailable);
-    }
-
-    [Fact]
-    public async Task SeedCatalog_SeedsOneWholeQuizMixDrill_PerQuiz()
-    {
-        await CreateSeeder().SeedCatalog();
-
-        foreach (var quiz in _quizzes.Store.Where(q => _drills.Store.Any(d => d.QuizId == q.Id)))
-        {
-            var mix = Assert.Single(_drills.Store,
-                s => s.QuizId == quiz.Id && s.DrawRule == DrawRule.DrillMix && s.Domain == null);
-            Assert.Equal($"{quiz.Slug}-mix", mix.Slug);
-            Assert.Equal("Mix", mix.Title);
-            Assert.Equal(quiz.IsAvailable, mix.IsAvailable);
-        }
     }
 
     [Fact]
@@ -174,13 +167,13 @@ public class QuizCatalogSeederTests : IDisposable
         var translated = questions.Single(q => q.Domain == "Domain A");
         Assert.Equal("Pergunta?", translated.TextPt);
         Assert.Equal("Porque sim", translated.ExplanationPt);
-        Assert.Equal("Sim", translated.Answers.Single().TextPt);
+        Assert.Equal("Sim", translated.Answers.Single(a => a.IsCorrect).TextPt);
 
         // EN-only payload seeds with null PT fields (missing translation, story #14).
         var enOnly = questions.Single(q => q.Domain == "Domain B");
         Assert.Null(enOnly.TextPt);
         Assert.Null(enOnly.ExplanationPt);
-        Assert.Null(enOnly.Answers.Single().TextPt);
+        Assert.All(enOnly.Answers, a => Assert.Null(a.TextPt));
     }
 
     [Fact]
@@ -195,6 +188,10 @@ public class QuizCatalogSeederTests : IDisposable
         Assert.Contains("impossible", exception.Message);
     }
 }
+
+/// <summary>Keeps the tests that move the process-wide base directory away from every other test.</summary>
+[CollectionDefinition(nameof(OwnsTheBaseDirectory), DisableParallelization = true)]
+public class OwnsTheBaseDirectory;
 
 /// <summary>In-memory <see cref="IQuizRepository"/> that assigns identities like the database would.</summary>
 internal class InMemoryQuizRepository : IQuizRepository
