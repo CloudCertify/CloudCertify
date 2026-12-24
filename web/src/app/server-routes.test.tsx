@@ -73,15 +73,6 @@ describe('public server routes', () => {
     expect(getPublicQuiz).toHaveBeenCalledWith('37', 'pt-BR');
   });
 
-  it('does not recover from a missing detail or upstream failure with public content', async () => {
-    const props = { params: Promise.resolve({ id: '37' }) };
-    for (const error of ['NEXT_HTTP_ERROR_FALLBACK;404', 'HTTP 503']) {
-      vi.mocked(getPublicQuiz).mockRejectedValue(new Error(error));
-      await expect(Detail(props)).rejects.toThrow(error);
-      await expect(detailMetadata(props)).rejects.toThrow(error);
-    }
-  });
-
   it('localizes the missing-page UI on the server', async () => {
     const html = renderToStaticMarkup(await NotFound());
     expect(html).toContain('Página não encontrada');

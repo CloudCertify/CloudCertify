@@ -14,7 +14,10 @@ describe('server discovery metadata', () => {
 
   it('uses the actual public quiz and escapes embedded HTML in structured data', () => {
     const quiz = { id: 1, title: 'A </script><script>attack</script>', description: 'Visible description' };
-    expect(publicMetadata('/quiz/1', 'en-US', quiz).description).toBe(quiz.description);
+    expect(publicMetadata('/quiz/1', 'en-US', quiz)).toMatchObject({
+      title: `${quiz.title} | CloudCertify`,
+      description: quiz.description
+    });
     const html = renderToStaticMarkup(<JsonLd path='/quiz/1' language='en-US' quiz={quiz} />);
     expect(html.match(/<script/g)).toHaveLength(1);
     const data = JSON.parse(html.slice(html.indexOf('>') + 1, html.lastIndexOf('</script>')));

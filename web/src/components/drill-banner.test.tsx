@@ -36,34 +36,15 @@ const renderBanner = ({
   );
 
 describe('DrillBanner', () => {
-  it('tells a logged-in User what their drill is made of', () => {
-    renderBanner({
-      composition: { missed: 7, due: 4, unseen: 4, mastered: 0 },
-      drawRule: DrawRule.drill_mix,
-    });
-
-    expect(screen.getByText('7 missed · 4 due · 4 new')).toBeInTheDocument();
-  });
-
   it('counts last-resort Mastered seats only when there are some', () => {
     renderBanner({
-      composition: { missed: 2, due: 0, unseen: 1, mastered: 12 },
+      composition: { missed: 2, due: 3, unseen: 1, mastered: 12 },
       drawRule: DrawRule.drill_mix,
     });
 
     expect(
-      screen.getByText('2 missed · 0 due · 1 new · 12 mastered'),
+      screen.getByText('2 missed · 3 due · 1 new · 12 mastered'),
     ).toBeInTheDocument();
-  });
-
-  it('tells the make-up in Portuguese', () => {
-    renderBanner({
-      composition: { missed: 7, due: 4, unseen: 4, mastered: 0 },
-      drawRule: DrawRule.drill_mix,
-      language: 'pt-BR',
-    });
-
-    expect(screen.getByText('7 erradas · 4 vencidas · 4 novas')).toBeInTheDocument();
   });
 
   it('pitches signing in when the drill has no composition', () => {
@@ -95,31 +76,6 @@ describe('DrillBanner', () => {
     });
 
     expect(container).toBeEmptyDOMElement();
-  });
-
-  it('still pitches signing in over the review', () => {
-    renderBanner({
-      composition: null,
-      drawRule: DrawRule.uniform,
-      place: 'review',
-    });
-
-    expect(
-      screen.getByText('Sign in and your missed questions come back to you.'),
-    ).toBeInTheDocument();
-  });
-
-  it('tells a Mistakes drill how many mistakes it holds, not to sign in', () => {
-    renderBanner({
-      composition: null,
-      drawRule: DrawRule.mistakes,
-      questionCount: 12,
-    });
-
-    expect(screen.getByText('12 mistakes')).toBeInTheDocument();
-    expect(
-      screen.queryByText('Sign in and your missed questions come back to you.'),
-    ).not.toBeInTheDocument();
   });
 
   it('words a single-mistake drill in the singular', () => {

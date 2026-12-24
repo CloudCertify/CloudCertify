@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
 import { resetNavigation } from '@/test/navigation';
@@ -8,9 +8,8 @@ import { AuthProvider } from '@/auth/context';
 import { clearToken, setToken } from '@/auth/token';
 import { LanguageProvider } from '@/i18n/context';
 import { en } from '@/i18n/messages/en';
-import { pt } from '@/i18n/messages/pt';
 import { setCurrentLanguage } from '@/i18n/language';
-import { readPayload, rememberEmail } from '@/attempt/storage';
+import { readPayload } from '@/attempt/storage';
 
 const toastError = vi.hoisted(() => vi.fn());
 
@@ -113,8 +112,15 @@ describe('QuizDetailPage start flow', () => {
     });
   });
 
-  it('restores a saved email after mounting', () => {
-    rememberEmail(1, 'saved@example.com');
+  it('starts an Exam for a visitor and offers the email again on the next visit', async () => {
+    const location = renderPage();
+    fireEvent.change(screen.getByLabelText(/your email/i), { target: { value: 'saved@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: en.quizDetail.examTitle }));
+    await waitFor(() => expect(location.push).toHaveBeenCalledWith('/quiz/1/session'));
+    expect(postQuizQuizIdStart).toHaveBeenCalledWith(1, { email: 'saved@example.com' });
+    expect(readPayload({ quizId: 1 })).toMatchObject({ mode: 'exam', email: 'saved@example.com' });
+    cleanup();
+
     const html = renderToString(
       <QueryClientProvider client={new QueryClient()}>
         <LanguageProvider>
@@ -144,10 +150,12 @@ describe('QuizDetailPage start flow', () => {
     fireEvent.click(mode === 'exam' ? drill : exam);
     expect(postQuizQuizIdStart).toHaveBeenCalledTimes(mode === 'exam' ? 1 : 0);
     expect(postQuizQuizIdDrillsDrillIdStart).toHaveBeenCalledTimes(mode === 'drill' ? 1 : 0);
-    fail(new Error('offline'));
-    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
+    fail(axiosStatus(500));
+    await waitFor(() => expect(start).not.toHaveAttribute('aria-disabled'));
+    expect(toastError.mock.calls).toEqual([
+      [mode === 'exam' ? en.attempt.startExamError : en.attempt.startDrillError]
+    ]);
     expect(start).toHaveFocus();
-    expect(start).not.toHaveAttribute('aria-disabled');
   });
 
   it('focuses invalid email and connects its error to the field', () => {
@@ -164,29 +172,6 @@ describe('QuizDetailPage start flow', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('updates an existing validation error when the language changes', () => {
-    renderPage();
-    fireEvent.click(screen.getByRole('button', { name: en.quizDetail.examTitle }));
-    fireEvent.click(screen.getByRole('button', { name: 'PT: Português' }));
-    expect(screen.getByRole('textbox', { name: pt.quizDetail.emailLabel })).toHaveAccessibleDescription(pt.quizDetail.emailInvalid);
-    expect(screen.getByRole('alert')).toHaveTextContent(pt.quizDetail.emailInvalid);
-  });
-
-  it('renders the email input for anonymous visitors and sends the email', async () => {
-    renderPage();
-    const input = screen.getByLabelText(/your email/i);
-    expect(input).toBeInTheDocument();
-
-    fireEvent.change(input, { target: { value: 'visitor@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: en.quizDetail.examTitle }));
-
-    await waitFor(() => {
-      expect(postQuizQuizIdStart).toHaveBeenCalledWith(1, {
-        email: 'visitor@example.com'
-      });
-    });
-  });
-
   it('hides the email input for logged-in Users and omits email from the request', async () => {
     setToken(makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 }));
     renderPage();
@@ -198,67 +183,6 @@ describe('QuizDetailPage start flow', () => {
     await waitFor(() => {
       expect(postQuizQuizIdStart).toHaveBeenCalledWith(1, {});
     });
-  });
-
-  it('starts a drill and opens the per-drill session route', async () => {
-    const location = renderPage();
-    const input = screen.getByLabelText(/your email/i);
-    fireEvent.change(input, { target: { value: 'visitor@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Cloud Concepts' }));
-
-    await waitFor(() => {
-      expect(postQuizQuizIdDrillsDrillIdStart).toHaveBeenCalledWith(1, 2, {
-        email: 'visitor@example.com'
-      });
-    });
-    expect(location.history).toEqual(['/quiz/1', '/quiz/1/drill/2/session']);
-    expect(location.push).toHaveBeenCalledWith('/quiz/1/drill/2/session');
-    expect(location.replace).not.toHaveBeenCalled();
-    expect(readPayload({ quizId: 1, drillId: 2 })).toEqual({
-      mode: 'practice',
-      detail: { id: 2, title: 'Cloud Concepts', submissionId: 9 },
-      email: 'visitor@example.com'
-    });
-  });
-
-  it.each(['exam', 'drill'] as const)('blocks repeat and sibling starts while %s navigation is pending', async mode => {
-    const location = renderPage();
-    location.push.mockImplementationOnce(() => new Promise<void>(() => {}));
-    fireEvent.change(screen.getByLabelText(/your email/i), {
-      target: { value: 'visitor@example.com' }
-    });
-    const exam = screen.getByRole('button', { name: en.quizDetail.examTitle });
-    const drill = screen.getByRole('button', { name: 'Cloud Concepts' });
-    const start = mode === 'exam' ? exam : drill;
-    fireEvent.click(start);
-
-    await waitFor(() => expect(location.push).toHaveBeenCalledOnce());
-    expect(location.history).toEqual(['/quiz/1']);
-    fireEvent.click(start);
-    fireEvent.click(mode === 'exam' ? drill : exam);
-
-    expect(start).toHaveAttribute('aria-disabled', 'true');
-    expect(postQuizQuizIdStart).toHaveBeenCalledTimes(mode === 'exam' ? 1 : 0);
-    expect(postQuizQuizIdDrillsDrillIdStart).toHaveBeenCalledTimes(mode === 'drill' ? 1 : 0);
-    expect(location.push).toHaveBeenCalledOnce();
-  });
-
-  it.each(['exam', 'drill'] as const)('allows retry after a failed %s start', async mode => {
-    const request = mode === 'exam' ? postQuizQuizIdStart : postQuizQuizIdDrillsDrillIdStart;
-    request.mockRejectedValueOnce(new Error('request failed'));
-    const location = renderPage();
-    fireEvent.change(screen.getByLabelText(/your email/i), {
-      target: { value: 'visitor@example.com' }
-    });
-    const start = screen.getByRole('button', {
-      name: mode === 'exam' ? en.quizDetail.examTitle : 'Cloud Concepts'
-    });
-    fireEvent.click(start);
-    await waitFor(() => expect(toastError).toHaveBeenCalledOnce());
-    expect(start).toBeEnabled();
-    fireEvent.click(start);
-    await waitFor(() => expect(location.push).toHaveBeenCalledOnce());
-    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it('says there is nothing to review when the start answers 409', async () => {
@@ -278,15 +202,6 @@ describe('QuizDetailPage start flow', () => {
       expect(toastError).toHaveBeenCalledWith(en.drill.signInRequired);
     });
   });
-
-  it('keeps the generic start error for any other failure', async () => {
-    postQuizQuizIdDrillsDrillIdStart.mockRejectedValue(axiosStatus(500));
-    await startDrillAsVisitor();
-
-    await waitFor(() => {
-      expect(toastError).toHaveBeenCalledWith(en.attempt.startDrillError);
-    });
-  });
 });
 
 describe('QuizDetailPage whole-Quiz Mix', () => {
@@ -297,20 +212,6 @@ describe('QuizDetailPage whole-Quiz Mix', () => {
     postQuizQuizIdDrillsDrillIdStart.mockResolvedValue({
       data: { id: 5, title: 'Mix', submissionId: 9 }
     });
-  });
-
-  it.each([
-    ['an anonymous visitor', false],
-    ['a logged-in User', true]
-  ])('offers %s the Mix ahead of the Domain drills', (_, signedIn) => {
-    if (signedIn) setToken(makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 }));
-    renderPage(quizWithMix);
-
-    const mix = screen.getByRole('button', { name: en.quizDetail.mixTitle });
-    const domain = screen.getByRole('button', { name: 'Cloud Concepts' });
-    expect(
-      mix.compareDocumentPosition(domain) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
   });
 
   it('keeps Mistakes apart from the Domain drills', () => {

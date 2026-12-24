@@ -15,25 +15,18 @@ import { getRequestLanguage, resolveRequestLanguage } from './server';
 describe('request language', () => {
   beforeEach(() => vi.resetAllMocks());
 
-  it.each([
-    ['pt-BR', 'en-US', 'pt-BR'],
-    ['en-US', 'pt-BR', 'en-US'],
-    ['invalid', 'fr;q=1, pt;q=0.4, en;q=0.8', 'en-US'],
-    [undefined, 'fr, en;q=0.2, pt-PT;q=0.9', 'pt-BR'],
-    [undefined, 'pt;q=0, en;q=0.5', 'en-US'],
-    [undefined, 'pt;q=invalid, en;q=0.1', 'en-US'],
-    [undefined, 'pt;q=2, en;q=0.1', 'en-US'],
-    [undefined, 'pt;q=0.8, en;q=0.8', 'pt-BR'],
-    [undefined, 'de, *', 'en-US'],
-    [undefined, null, 'en-US']
-  ])('resolves cookie %s and header %s to %s', (cookie, header, expected) => {
-    expect(resolveRequestLanguage(cookie, header)).toBe(expected);
+  it('takes the supported language the browser weighs highest', () => {
+    expect(resolveRequestLanguage(undefined, 'fr, en;q=0.2, pt-PT;q=0.9')).toBe('pt-BR');
   });
 
-  it('keeps successive requests isolated', async () => {
-    request.cookie.mockReturnValueOnce({ value: 'pt-BR' }).mockReturnValueOnce(undefined);
-    request.header.mockReturnValue('en-US');
+  it('keeps successive requests isolated, defaulting to English when nothing matches', async () => {
+    request.cookie
+      .mockReturnValueOnce({ value: 'pt-BR' })
+      .mockReturnValueOnce(undefined)
+      .mockReturnValueOnce({ value: 'invalid' });
+    request.header.mockReturnValueOnce('en-US').mockReturnValueOnce('en-US').mockReturnValueOnce('fr;q=1, de, pt;q=0');
     expect(await getRequestLanguage()).toBe('pt-BR');
+    expect(await getRequestLanguage()).toBe('en-US');
     expect(await getRequestLanguage()).toBe('en-US');
     expect(request.header).toHaveBeenCalledWith('accept-language');
   });

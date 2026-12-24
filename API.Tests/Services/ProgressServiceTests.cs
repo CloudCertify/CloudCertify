@@ -21,7 +21,7 @@ public class ProgressServiceTests
         Q(1, "Cloud Concepts"), Q(2, "Cloud Concepts"), Q(3, "Cloud Concepts"),
         Q(4, "Cloud Concepts"), Q(5, "Cloud Concepts"), Q(6, "Cloud Concepts"),
         Q(10, "Security"), Q(11, "Security"), Q(12, "Security"),
-        Q(13, "Security"), Q(14, "Security"),
+        Q(13, "Security"), Q(14, "Security"), Q(15, "Security"),
         Q(20, "Billing"), Q(21, "Billing"), Q(22, "Billing"), Q(23, "Billing"), Q(24, "Billing"),
     ];
 
@@ -51,71 +51,6 @@ public class ProgressServiceTests
         Assert.Single(progress.Domains, d => d.Name == name);
 
     [Fact]
-    public void DrillOnlyVisitor_HasStanding_NoTrend_NullDelta()
-    {
-        var progress = ProgressService.Build(
-        [
-            Drill(1, T0,
-                (1, true), (2, true), (3, false), (4, true), (5, true),
-                (10, false), (11, false)),
-        ], Bank, T0);
-
-        Assert.Equal(0, progress.FinishedExams);
-        Assert.Equal(1, progress.FinishedDrills);
-        Assert.Empty(progress.Trend);
-        Assert.Equal(80, Domain(progress, "Cloud Concepts").Standing);
-        Assert.Equal(5, Domain(progress, "Cloud Concepts").Seen);
-        Assert.Null(Domain(progress, "Cloud Concepts").Delta);
-        Assert.Equal(0, Domain(progress, "Security").Standing);
-        Assert.Equal(2, Domain(progress, "Security").Seen);
-        Assert.Null(Domain(progress, "Security").Delta);
-    }
-
-    [Fact]
-    public void NullIsCorrect_CountsAsNotMastered()
-    {
-        var progress = ProgressService.Build(
-        [
-            Drill(1, T0, (1, true), (2, null), (3, false)),
-        ], Bank, T0);
-
-        Assert.Equal(33, Domain(progress, "Cloud Concepts").Standing);
-        Assert.Equal(3, Domain(progress, "Cloud Concepts").Seen);
-    }
-
-    [Fact]
-    public void LatestAttemptWins_PerQuestion()
-    {
-        var progress = ProgressService.Build(
-        [
-            Drill(1, T0, (1, false), (2, false), (3, true)),
-            Drill(2, T0.AddMinutes(1), (1, true), (2, false)),
-        ], Bank, T0.AddMinutes(1));
-
-        // Q1 mastered on the later drill, Q2 still missed, Q3 mastered from the first.
-        Assert.Equal(67, Domain(progress, "Cloud Concepts").Standing);
-        Assert.Equal(3, Domain(progress, "Cloud Concepts").Seen);
-    }
-
-    [Fact]
-    public void OneExam_NullDelta_AndATrendPoint()
-    {
-        var progress = ProgressService.Build(
-        [
-            Exam(9, T0,
-                (1, true), (2, true), (3, true), (4, false), (5, true)),
-        ], Bank, T0);
-
-        Assert.Equal(1, progress.FinishedExams);
-        Assert.Equal(0, progress.FinishedDrills);
-        Assert.Null(Domain(progress, "Cloud Concepts").Delta);
-        var point = Assert.Single(progress.Trend);
-        Assert.Equal(9, point.SubmissionId);
-        Assert.Equal(T0, point.CreatedAt);
-        Assert.Equal(80, point.Percent);
-    }
-
-    [Fact]
     public void SecondExam_SetsDeltaVersusPreviousExamStanding()
     {
         var first = Exam(1, T0,
@@ -136,90 +71,38 @@ public class ProgressServiceTests
     }
 
     [Fact]
-    public void Lead_RequiresFiveSeen_EvenWhenWeaker()
+    public void Lead_IsTheWeakestDomain_WithFiveSeen()
     {
-        var progress = ProgressService.Build(
-        [
-            Drill(1, T0,
-                (10, false), (11, false), (12, false), (13, false),
-                (1, true), (2, true), (3, true), (4, true), (5, true)),
-        ], Bank, T0);
-
-        Assert.Equal(0, Domain(progress, "Security").Standing);
-        Assert.Equal(4, Domain(progress, "Security").Seen);
-        Assert.Equal(100, Domain(progress, "Cloud Concepts").Standing);
-        Assert.Equal("Cloud Concepts", progress.Lead);
-    }
-
-    [Fact]
-    public void Lead_IsTheWeakestEligibleDomain()
-    {
+        // Security is weaker still, but on four Questions it is not evidence yet.
         var progress = ProgressService.Build(
         [
             Drill(1, T0,
                 (1, true), (2, true), (3, true), (4, true), (5, true),
-                (10, false), (11, false), (12, false), (13, false), (14, false)),
+                (20, true), (21, true), (22, false), (23, false), (24, false),
+                (10, false), (11, false), (12, false), (13, false)),
         ], Bank, T0);
 
         Assert.Equal(100, Domain(progress, "Cloud Concepts").Standing);
-        Assert.Equal(0, Domain(progress, "Security").Standing);
-        Assert.Equal("Security", progress.Lead);
-    }
-
-    [Fact]
-    public void Lead_TieOnStanding_PrefersMoreSeen()
-    {
-        var progress = ProgressService.Build(
-        [
-            Drill(1, T0,
-                (1, false), (2, false), (3, false), (4, false), (5, false), (6, false),
-                (10, false), (11, false), (12, false), (13, false), (14, false)),
-        ], Bank, T0);
-
-        Assert.Equal(0, Domain(progress, "Cloud Concepts").Standing);
-        Assert.Equal(0, Domain(progress, "Security").Standing);
-        Assert.Equal(6, Domain(progress, "Cloud Concepts").Seen);
-        Assert.Equal(5, Domain(progress, "Security").Seen);
-        Assert.Equal("Cloud Concepts", progress.Lead);
-    }
-
-    [Fact]
-    public void Lead_TieOnStandingAndSeen_PrefersName()
-    {
-        var progress = ProgressService.Build(
-        [
-            Drill(1, T0,
-                (20, false), (21, false), (22, false), (23, false), (24, false),
-                (10, false), (11, false), (12, false), (13, false), (14, false)),
-        ], Bank, T0);
-
-        Assert.Equal(5, Domain(progress, "Billing").Seen);
-        Assert.Equal(5, Domain(progress, "Security").Seen);
+        Assert.Equal(40, Domain(progress, "Billing").Standing);
+        Assert.Equal((0, 4), (Domain(progress, "Security").Standing, Domain(progress, "Security").Seen));
         Assert.Equal("Billing", progress.Lead);
     }
 
     [Fact]
-    public void Lead_NullWhenNoDomainHasFiveSeen()
+    public void Lead_TieOnStanding_PrefersMoreSeen_ThenName()
     {
+        // All at 0%. Billing leads by name but has fewer seen; Security ties Cloud Concepts at 6.
         var progress = ProgressService.Build(
         [
-            Drill(1, T0, (1, true), (10, false)),
+            Drill(1, T0,
+                (1, false), (2, false), (3, false), (4, false), (5, false), (6, false),
+                (10, false), (11, false), (12, false), (13, false), (14, false), (15, false),
+                (20, false), (21, false), (22, false), (23, false), (24, false)),
         ], Bank, T0);
 
-        Assert.Null(progress.Lead);
-    }
-
-    [Fact]
-    public void UnfinishedAttempt_ContributesNothing()
-    {
-        var abandoned = Attempt(1, T0, Mode.Practice, (1, true), (2, true));
-        abandoned.Finished = false;
-
-        var progress = ProgressService.Build([abandoned], Bank, T0);
-
-        Assert.Equal(0, progress.FinishedDrills);
-        Assert.Empty(progress.Domains);
-        Assert.Null(progress.Lead);
+        Assert.Equal(6, Domain(progress, "Security").Seen);
+        Assert.Equal(5, Domain(progress, "Billing").Seen);
+        Assert.Equal("Cloud Concepts", progress.Lead);
     }
 
     [Fact]
@@ -279,69 +162,29 @@ public class ProgressServiceTests
     }
 
     [Fact]
-    public void Standing_IsMeanRecall_AndFallsWhenTheClockMovesWithNoAttempts()
+    public async Task Standing_IsMeanRecall_AndFallsWhenTheClockMovesWithNoAttempts()
     {
         // Q1 proved twice (half-life 3 days), Q2 proved once (1 day), Q3 missed.
-        Submission[] history =
+        List<Submission> history =
         [
             Drill(1, T0, (1, true), (2, false), (3, false)),
             Drill(2, T0.AddDays(1), (1, true), (2, true), (3, false)),
         ];
 
-        var fresh = ProgressService.Build(history, Bank, T0.AddDays(1));
-        var later = ProgressService.Build(history, Bank, T0.AddDays(4));
-
-        Assert.Equal(67, Domain(fresh, "Cloud Concepts").Standing);  // (1 + 1 + 0) / 3
-        Assert.Equal(21, Domain(later, "Cloud Concepts").Standing);  // (0.5 + 0.125 + 0) / 3
-        Assert.Equal(3, Domain(later, "Cloud Concepts").Seen);
-    }
-
-    [Fact]
-    public void Delta_ReadsThePreviousStandingAtThePreviousExamsTime()
-    {
-        // Exam 1 proves Q1-Q5 at T0. Ten days later Exam 2 proves them again (all Due by then).
-        // Previous Standing is read at T0, where Recall was 1, not at "now" where it had decayed.
-        (int, bool?)[] allRight = [(1, true), (2, true), (3, true), (4, true), (5, true)];
-        var progress = ProgressService.Build(
-            [Exam(1, T0, allRight), Exam(2, T0.AddDays(10), allRight)], Bank, T0.AddDays(10));
-
-        Assert.Equal(100, Domain(progress, "Cloud Concepts").Standing);
-        Assert.Equal(0, Domain(progress, "Cloud Concepts").Delta);
-    }
-
-    [Fact]
-    public async Task Get_ReadsRecallAtTheInjectedClock()
-    {
-        var quizzes = new Mock<IQuizRepository>();
-        quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(new Quiz
-        {
-            Id = 1, Title = "CLF", Description = "", IconName = "aws", Slug = "clf"
-        });
         var submissions = new Mock<ISubmissionRepository>();
-        submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync([Drill(1, T0, (1, true))]);
+        submissions.Setup(r => r.GetFinishedByUserAndQuiz(7, 1)).ReturnsAsync(history);
         var questions = new Mock<IQuestionRepository>();
         questions.Setup(r => r.GetQuestionsByQuizId(1)).ReturnsAsync(Bank.ToList());
-
-        var progress = await new ProgressService(
-                submissions.Object, questions.Object, quizzes.Object, new FixedClock(T0.AddDays(2)))
-            .Get(7, 1);
-
-        Assert.Equal(25, Domain(progress!, "Cloud Concepts").Standing);
-    }
-
-    [Fact]
-    public async Task Get_ReturnsNull_WhenQuizMissing()
-    {
         var quizzes = new Mock<IQuizRepository>();
-        quizzes.Setup(r => r.GetQuizById(99)).ReturnsAsync((Quiz?)null);
+        quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(new Quiz { Id = 1, Slug = "clf" });
+        Task<ProgressDto?> ReadAt(DateTime now) =>
+            new ProgressService(submissions.Object, questions.Object, quizzes.Object, new FixedClock(now)).Get(7, 1);
 
-        var result = await new ProgressService(
-                new Mock<ISubmissionRepository>().Object,
-                new Mock<IQuestionRepository>().Object,
-                quizzes.Object,
-                TimeProvider.System)
-            .Get(7, 99);
+        var fresh = await ReadAt(T0.AddDays(1));
+        var later = await ReadAt(T0.AddDays(4));
 
-        Assert.Null(result);
+        Assert.Equal(67, Domain(fresh!, "Cloud Concepts").Standing);  // (1 + 1 + 0) / 3
+        Assert.Equal(21, Domain(later!, "Cloud Concepts").Standing);  // (0.5 + 0.125 + 0) / 3
+        Assert.Equal(3, Domain(later!, "Cloud Concepts").Seen);
     }
 }

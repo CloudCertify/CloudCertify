@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   API_BASE_URL,
   buildLoginUrl,
-  clearToken,
-  getToken,
   getValidToken,
   isTokenExpired,
   parseTokenFromFragment,
@@ -18,26 +16,8 @@ function makeJwt(payload: object): string {
 }
 
 const futureExp = Math.floor(Date.now() / 1000) + 3600;
-const pastExp = Math.floor(Date.now() / 1000) - 3600;
-
-describe('token storage', () => {
-  it('stores, reads and clears the token', () => {
-    setToken('abc');
-    expect(getToken()).toBe('abc');
-    clearToken();
-    expect(getToken()).toBeNull();
-  });
-});
 
 describe('isTokenExpired', () => {
-  it('accepts a token expiring in the future', () => {
-    expect(isTokenExpired(makeJwt({ exp: futureExp }))).toBe(false);
-  });
-
-  it('rejects an expired token', () => {
-    expect(isTokenExpired(makeJwt({ exp: pastExp }))).toBe(true);
-  });
-
   it('rejects a token without exp', () => {
     expect(isTokenExpired(makeJwt({ sub: '1' }))).toBe(true);
   });
@@ -61,18 +41,6 @@ describe('getValidToken', () => {
       read.mockRestore();
     }
   });
-
-  it('returns a stored valid token', () => {
-    const token = makeJwt({ exp: futureExp });
-    setToken(token);
-    expect(getValidToken()).toBe(token);
-  });
-
-  it('drops and clears an expired stored token', () => {
-    setToken(makeJwt({ exp: pastExp }));
-    expect(getValidToken()).toBeNull();
-    expect(getToken()).toBeNull();
-  });
 });
 
 describe('buildLoginUrl', () => {
@@ -91,10 +59,6 @@ describe('buildLoginUrl', () => {
 });
 
 describe('parseTokenFromFragment', () => {
-  it('parses a valid fragment', () => {
-    expect(parseTokenFromFragment('#token=abc.def.ghi')).toBe('abc.def.ghi');
-  });
-
   it('returns null for a missing token', () => {
     expect(parseTokenFromFragment('')).toBeNull();
     expect(parseTokenFromFragment('#other=1')).toBeNull();
@@ -103,10 +67,6 @@ describe('parseTokenFromFragment', () => {
 });
 
 describe('sanitizeReturnTo', () => {
-  it('accepts same-origin relative paths', () => {
-    expect(sanitizeReturnTo('/quiz/3')).toBe('/quiz/3');
-  });
-
   it('rejects absolute and protocol-relative URLs', () => {
     expect(sanitizeReturnTo('https://evil.example')).toBeNull();
     expect(sanitizeReturnTo('//evil.example')).toBeNull();

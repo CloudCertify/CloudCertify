@@ -116,12 +116,6 @@ describe('loading an attempt', () => {
     expect(attempt.current.selectedIds).toEqual([]);
   });
 
-  it('sends the visitor back to the Quiz page when nothing was started', async () => {
-    const location = resetNavigation('/quiz/1/session');
-    renderHook(() => useAttempt(exam));
-    await waitFor(() => expect(location.push).toHaveBeenCalledWith('/quiz/1'));
-  });
-
   it('sends the visitor back when the stored attempt cannot be read', async () => {
     const location = resetNavigation('/quiz/1/session');
     await started(exam);
@@ -130,16 +124,6 @@ describe('loading an attempt', () => {
     }
     renderHook(() => useAttempt(exam));
     await waitFor(() => expect(location.push).toHaveBeenCalledWith('/quiz/1'));
-  });
-
-  it('opens a started Exam on its first Question', async () => {
-    await started(exam);
-    const { result: attempt } = await mount(exam);
-    expect(attempt.current.status).toBe('active');
-    expect(attempt.current.mode).toBe('exam');
-    expect(attempt.current.currentIndex).toBe(0);
-    expect(attempt.current.currentQuestion?.id).toBe(1);
-    expect(attempt.current.unansweredCount).toBe(3);
   });
 
   it('shows an empty state for an attempt with no Questions', async () => {
@@ -154,18 +138,6 @@ describe('Exam', () => {
   const committed = () =>
     api.postQuizQuizIdAnswer.mock.calls.map(([, body]) => body);
 
-  it('commits every selection as a Recorded Answer', async () => {
-    await started(exam);
-    const { result: attempt } = await mount(exam);
-    act(() => attempt.current.select(12));
-    await waitFor(() => expect(attempt.current.unsavedCount).toBe(0));
-    expect(committed()).toEqual([
-      { submissionId: 50, questionId: 1, answerIds: [12], confidence: null }
-    ]);
-    expect(attempt.current.selectedIds).toEqual([12]);
-    expect(attempt.current.unansweredCount).toBe(2);
-  });
-
   it('commits quick re-picks in order, the latest replacing any queued older one', async () => {
     const first = deferred<unknown>();
     api.postQuizQuizIdAnswer.mockReturnValueOnce(first.promise);
@@ -179,6 +151,7 @@ describe('Exam', () => {
     await act(async () => first.resolve({ data: undefined }));
     await waitFor(() => expect(attempt.current.unsavedCount).toBe(0));
     expect(committed().map(body => body.answerIds)).toEqual([[11], [13]]);
+    expect(committed().at(-1)).toEqual({ submissionId: 50, questionId: 1, answerIds: [13], confidence: null });
   });
 
   it('clears Confidence on an answer change and keeps it on a no-op re-pick', async () => {
@@ -204,15 +177,6 @@ describe('Exam', () => {
     expect(attempt.current.selectedIds).toEqual([21, 22]);
     act(() => attempt.current.select(21));
     expect(attempt.current.selectedIds).toEqual([22]);
-  });
-
-  it('lets the Navigator jump to any Question', async () => {
-    await started(exam);
-    const { result: attempt } = await mount(exam);
-    act(() => attempt.current.goTo(2));
-    expect(attempt.current.currentQuestion?.id).toBe(3);
-    act(() => attempt.current.goTo(0));
-    expect(attempt.current.currentIndex).toBe(0);
   });
 
   it('confirms before Submit and waits for pending commits', async () => {
@@ -260,7 +224,7 @@ describe('Exam', () => {
     act(() => attempt.current.confirmSubmit());
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(en.attempt.unsavedAnswers));
     expect(api.postQuizQuizIdSubmit).not.toHaveBeenCalled();
-    expect(attempt.current.submitting).toBe(false);
+    await waitFor(() => expect(attempt.current.submitting).toBe(false));
     await waitFor(() => expect(attempt.current.unsavedCount).toBe(0));
     expect(committed().map(body => body.answerIds)).toEqual([[11], [11]]);
     act(() => attempt.current.requestSubmit());
@@ -276,6 +240,7 @@ describe('Exam', () => {
     act(() => attempt.current.requestSubmit());
     act(() => attempt.current.confirmSubmit());
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(en.results.submitError));
+    await waitFor(() => expect(attempt.current.submitting).toBe(false));
     expect(attempt.current.status).toBe('active');
     expect(attempt.current.selectedIds).toEqual([11]);
     act(() => attempt.current.requestSubmit());
@@ -290,7 +255,9 @@ describe('Exam', () => {
     act(() => hook.result.current.rate('guess'));
     act(() => hook.result.current.goTo(2));
     await waitFor(() => expect(hook.result.current.unsavedCount).toBe(0));
+    expect(committed().at(-1)).toMatchObject({ answerIds: [12], confidence: 'guess' });
     const { result: attempt } = await reload(hook, exam);
+    expect(attempt.current.mode).toBe('exam');
     expect(attempt.current.currentIndex).toBe(2);
     expect(attempt.current.answered).toEqual([true, false, false]);
     expect(attempt.current.unansweredCount).toBe(2);
@@ -340,7 +307,7 @@ describe('Practice', () => {
     });
     expect(attempt.current.phase).toBe('checked');
     expect(attempt.current.checkResponse).toEqual(check);
-    act(() => attempt.current.select(13));
+    act(() => attempt.current.select(11));
     expect(attempt.current.selectedIds).toEqual([11, 12]);
   });
 

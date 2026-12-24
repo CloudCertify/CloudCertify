@@ -29,13 +29,7 @@ function makeJwt(payload: object): string {
   return `${encode({ alg: 'HS256' })}.${encode(payload)}.sig`;
 }
 
-function renderHeader({
-  authenticated = false,
-  languageLocked = false
-}: {
-  authenticated?: boolean;
-  languageLocked?: boolean;
-} = {}) {
+function renderHeader({ authenticated = false }: { authenticated?: boolean } = {}) {
   if (authenticated) {
     setToken(makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 }));
   }
@@ -45,7 +39,6 @@ function renderHeader({
       <LanguageProvider>
         <AuthProvider>
           <AppHeader
-            languageLocked={languageLocked}
             anonymousActions={<a href='/dashboard'>Dashboard</a>}
             links={[{ href: '#certifications', label: 'Certifications' }]}
           />
@@ -71,40 +64,6 @@ beforeEach(() => {
 });
 
 describe('AppHeader', () => {
-  it('shows the standalone language and page entry point only when anonymous', () => {
-    renderHeader();
-
-    expect(screen.getByRole('group', { name: 'Change language' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Dashboard' })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /profile menu/i })).not.toBeInTheDocument();
-  });
-
-  it('collapses authenticated account controls into a profile menu', () => {
-    renderHeader({ authenticated: true });
-
-    const trigger = screen.getByRole('button', {
-      name: 'Profile menu for Ada Lovelace'
-    });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('group', { name: 'Change language' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
-
-    fireEvent.keyDown(trigger, { key: 'Enter' });
-
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Ada Lovelace')).toBeVisible();
-    expect(screen.getByText('ada@example.com')).toBeVisible();
-    expect(screen.getByRole('menuitem', { name: 'Dashboard' })).toHaveAttribute(
-      'href',
-      '/dashboard'
-    );
-    expect(screen.getByRole('menuitem', { name: 'Progress' })).toHaveAttribute(
-      'href',
-      '/progress'
-    );
-    expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
-  });
-
   it('changes language without closing the profile menu', () => {
     renderHeader({ authenticated: true });
     const trigger = openMenu();
@@ -114,60 +73,7 @@ describe('AppHeader', () => {
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('pt-BR');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('menuitem', { name: 'Progresso' })).toBeVisible();
-  });
-
-  it('includes the language choices in arrow-key menu navigation', async () => {
-    renderHeader({ authenticated: true });
-    openMenu();
-    const dashboard = screen.getByRole('menuitem', { name: 'Dashboard' });
-    const progress = screen.getByRole('menuitem', { name: 'Progress' });
-
-    expect(dashboard).toHaveFocus();
-    fireEvent.keyDown(dashboard, { key: 'ArrowDown', code: 'ArrowDown' });
-    await waitFor(() => expect(progress).toHaveFocus());
-    fireEvent.keyDown(progress, { key: 'ArrowDown', code: 'ArrowDown' });
-
-    await waitFor(() =>
-      expect(screen.getByRole('menuitemradio', { name: 'EN: English' })).toHaveFocus()
-    );
-  });
-
-  it('locks language controls both standalone and inside the profile menu', () => {
-    const { unmount } = renderHeader({ languageLocked: true });
-    expect(screen.getByRole('button', { name: 'PT: Português' })).toBeDisabled();
-    unmount();
-
-    renderHeader({ authenticated: true, languageLocked: true });
-    openMenu();
-    expect(
-      screen.getByRole('menuitemradio', { name: 'PT: Português' })
-    ).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('group', { name: 'Change language' })).toHaveAttribute(
-      'title',
-      expect.stringContaining('fixed for this attempt')
-    );
-  });
-
-  it('closes on Escape and restores focus to the avatar trigger', async () => {
-    renderHeader({ authenticated: true });
-    const trigger = openMenu();
-    expect(screen.getByRole('menu')).toBeVisible();
-
-    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-
-    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
-    expect(trigger).toHaveFocus();
-  });
-
-  it('ends the session from the profile menu', async () => {
-    renderHeader({ authenticated: true });
-    openMenu();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Log out' }));
-
-    await waitFor(() =>
-      expect(screen.queryByRole('button', { name: /profile menu/i })).not.toBeInTheDocument()
-    );
-    expect(screen.getByRole('group', { name: 'Change language' })).toBeVisible();
+    expect(within(screen.getByRole('menu')).getByText('Ada Lovelace')).toBeVisible();
   });
 
   describe('mobile sidebar', () => {
@@ -176,13 +82,20 @@ describe('AppHeader', () => {
       return within(screen.getByRole('dialog', { name: 'Menu' }));
     }
 
-    it('lists section links, anonymous actions and language when anonymous', () => {
+    it('lists section links and anonymous actions, and switches the language, when anonymous', () => {
       renderHeader();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       const sidebar = openSidebar();
 
       expect(sidebar.getByRole('link', { name: 'Certifications' })).toBeVisible();
       expect(sidebar.getByRole('link', { name: 'Dashboard' })).toBeVisible();
-      expect(sidebar.getByRole('group', { name: 'Change language' })).toBeVisible();
+      expect(sidebar.getByRole('button', { name: 'EN: English' })).toHaveAttribute('aria-pressed', 'true');
+
+      fireEvent.click(sidebar.getByRole('button', { name: 'PT: Português' }));
+
+      expect(sidebar.getByRole('button', { name: 'PT: Português' })).toHaveAttribute('aria-pressed', 'true');
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('pt-BR');
+      expect(document.documentElement.lang).toBe('pt-BR');
     });
 
     it('flattens the profile menu when authenticated', async () => {

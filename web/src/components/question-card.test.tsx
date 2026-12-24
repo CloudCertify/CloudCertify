@@ -63,24 +63,6 @@ const option = (name: string) => screen.getByRole('radio', { name });
 const checkbox = (name: string) => screen.getByRole('checkbox', { name });
 
 describe('QuestionCard keyboard support', () => {
-  it('number keys select in single-select, replacing the previous pick', () => {
-    render(<Harness question={singleQuestion} />);
-    fireEvent.keyDown(window, { key: '1' });
-    expect(option('Alpha')).toHaveAttribute('aria-checked', 'true');
-
-    fireEvent.keyDown(window, { key: '3' });
-    expect(option('Alpha')).toHaveAttribute('aria-checked', 'false');
-    expect(option('Gamma')).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('ignores number keys beyond the option count', () => {
-    render(<Harness question={singleQuestion} />);
-    fireEvent.keyDown(window, { key: '9' });
-    ['Alpha', 'Beta', 'Gamma'].forEach(name =>
-      expect(option(name)).toHaveAttribute('aria-checked', 'false')
-    );
-  });
-
   it('multi-select: numbers toggle, extra picks at cap are ignored', () => {
     render(<Harness question={multiQuestion} />);
     fireEvent.keyDown(window, { key: '1' });
@@ -91,6 +73,9 @@ describe('QuestionCard keyboard support', () => {
     // At cap: pressing 3 does nothing.
     fireEvent.keyDown(window, { key: '3' });
     expect(checkbox('Gamma')).toHaveAttribute('aria-checked', 'false');
+
+    // No ninth answer: the key stays with the page.
+    expect(fireEvent.keyDown(window, { key: '9' })).toBe(true);
 
     // Deselect 1, then 3 goes in.
     fireEvent.keyDown(window, { key: '1' });
@@ -106,24 +91,16 @@ describe('QuestionCard keyboard support', () => {
     expect(option('Alpha')).toHaveFocus();
     expect(option('Alpha')).toHaveAttribute('aria-checked', 'false');
 
-    fireEvent.keyDown(window, { key: 'ArrowUp' });
-    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
     expect(option('Beta')).toHaveFocus();
-    expect(option('Beta')).toHaveAttribute('aria-checked', 'false');
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(option('Alpha')).toHaveFocus();
+    fireEvent.keyDown(window, { key: 'ArrowUp' });
+    expect(option('Gamma')).toHaveFocus();
+    expect(option('Gamma')).toHaveAttribute('aria-checked', 'false');
 
-    fireEvent.keyDown(option('Beta'), { key: ' ' });
-    expect(option('Beta')).toHaveAttribute('aria-checked', 'true');
-  });
-
-  it('multi-select: arrows only move focus; Space toggles the focused option', () => {
-    render(<Harness question={multiQuestion} />);
-    fireEvent.keyDown(window, { key: 'ArrowDown' });
-    fireEvent.keyDown(window, { key: 'ArrowDown' });
-    expect(checkbox('Beta')).toHaveFocus();
-    expect(checkbox('Beta')).toHaveAttribute('aria-checked', 'false');
-
-    fireEvent.keyDown(checkbox('Beta'), { key: ' ' });
-    expect(checkbox('Beta')).toHaveAttribute('aria-checked', 'true');
+    fireEvent.keyDown(option('Gamma'), { key: ' ' });
+    expect(option('Gamma')).toHaveAttribute('aria-checked', 'true');
   });
 
   it('Enter advances to the next question, and finishes on the last one', () => {

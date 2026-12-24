@@ -17,12 +17,6 @@ const reviewed = (id: number, isCorrect: boolean): QuizResultQuestionDto => ({
 });
 
 describe('QuestionReview', () => {
-  it('marks each Question by its stamped verdict, not the per-Answer key', () => {
-    render(<QuestionReview questions={[reviewed(1, false)]} />);
-
-    expect(screen.getByRole('button', { name: /Question 1:\s*Q1\s*Incorrect/ })).toBeInTheDocument();
-  });
-
   it('marks a stamped-right Question correct even when the key now disagrees', () => {
     const question = reviewed(1, true);
     question.answers = question.answers.map(a => ({ ...a, isCorrect: !a.isCorrect }));
@@ -41,14 +35,23 @@ describe('QuestionReview', () => {
     expect(screen.getByRole('button', { name: /Question 2:\s*Q2\s*Incorrect/ })).toBeInTheDocument();
   });
 
-  it('opens the Question it is pointed at, with the pick and the right answer', () => {
-    const questions = [reviewed(1, true), { ...reviewed(2, false), explanation: 'Because.' }];
+  it('opens the Question it is pointed at, with the pick, its Confidence and the right answer', () => {
+    const questions: QuizResultQuestionDto[] = [
+      reviewed(1, true),
+      { ...reviewed(2, false), explanation: 'Because.', confidence: 'confident' }
+    ];
     const { rerender } = render(<QuestionReview questions={questions} />);
     expect(screen.queryByText('Because.')).not.toBeInTheDocument();
+
+    // Unrated is normal: no Confidence label on it.
+    rerender(<QuestionReview questions={questions} target={{ index: 0 }} />);
+    expect(screen.getByText('(Your answer)')).toBeInTheDocument();
+    expect(screen.queryByText(/You were/)).not.toBeInTheDocument();
 
     rerender(<QuestionReview questions={questions} target={{ index: 1 }} />);
 
     expect(screen.getByText('Because.')).toBeInTheDocument();
     expect(screen.getByText('(Your answer)')).toBeInTheDocument();
+    expect(screen.getByText('You were: Confident')).toBeInTheDocument();
   });
 });

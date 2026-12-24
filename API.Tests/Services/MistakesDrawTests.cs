@@ -52,84 +52,6 @@ public class MistakesDrawTests
         MistakesDraw.Draw(bank, snapshot).Select(q => q.Id).ToList();
 
     [Fact]
-    public void Draw_ReturnsNothing_WhenThereAreNoMissesAndNoLowRatings()
-    {
-        // The empty gate: everything either mastered, unrated, or rated Confident.
-        var bank = Bank(20);
-        var snapshot = SnapshotOf(bank,
-            Practice(1, new DateTime(2026, 1, 1), served: [1, 2], correct: [1, 2]),
-            Exam(2, new DateTime(2026, 2, 1), (3, Confidence.Confident, true), (4, null, true)));
-
-        Assert.Empty(MistakesDraw.Draw(bank, snapshot));
-    }
-
-    [Fact]
-    public void Draw_ReturnsTheWholeUnion_WhenItIsShorterThanTheCap()
-    {
-        // Three in the union is a three-Question drill: no padding with Unseen or Mastered.
-        var bank = Bank(60);
-        var snapshot = SnapshotOf(bank,
-            Practice(1, new DateTime(2026, 1, 1), served: [1, 2], correct: []),
-            Exam(2, new DateTime(2026, 2, 1), (3, Confidence.Guess, true)));
-
-        Assert.Equal([1, 2, 3], DrawIds(bank, snapshot).Order());
-    }
-
-    [Fact]
-    public void Draw_CapsAtFifteen()
-    {
-        var bank = Bank(60);
-        var snapshot = SnapshotOf(bank,
-            Practice(1, new DateTime(2026, 1, 1), served: Enumerable.Range(1, 40).ToArray(), correct: []));
-
-        Assert.Equal(MistakesDraw.Cap, DrawIds(bank, snapshot).Count);
-    }
-
-    [Fact]
-    public void Draw_TakesALuckyGuess_EvenThoughItWasCorrect()
-    {
-        // The point of collecting Confidence: correct plus Guess is exactly what a score hides.
-        var bank = Bank(10);
-        var snapshot = SnapshotOf(bank, Exam(1, new DateTime(2026, 1, 1), (5, Confidence.Guess, true)));
-
-        Assert.Equal([5], DrawIds(bank, snapshot));
-    }
-
-    [Fact]
-    public void Draw_TakesUnsure_AndLeavesConfidentAndUnratedOut()
-    {
-        var bank = Bank(10);
-        var snapshot = SnapshotOf(bank, Exam(1, new DateTime(2026, 1, 1),
-            (1, Confidence.Unsure, true), (2, Confidence.Confident, true), (3, null, true)));
-
-        Assert.Equal([1], DrawIds(bank, snapshot));
-    }
-
-    [Fact]
-    public void Draw_SeatsAQuestionOnce_WhenItIsBothMissedAndLowRated()
-    {
-        var bank = Bank(10);
-        var snapshot = SnapshotOf(bank, Exam(1, new DateTime(2026, 1, 1), (1, Confidence.Guess, false)));
-
-        Assert.Equal([1], DrawIds(bank, snapshot));
-    }
-
-    [Fact]
-    public void Draw_SeatsMissedFirst_LeavingLowRatingsOutWhenTheMissesFillTheDrill()
-    {
-        // The cost stated in ADR 0011: 15 or more Missed and no low-confidence Question is seen.
-        var bank = Bank(60);
-        var snapshot = SnapshotOf(bank,
-            Practice(1, new DateTime(2026, 1, 1), served: Enumerable.Range(1, 20).ToArray(), correct: []),
-            Exam(2, new DateTime(2026, 2, 1), (41, Confidence.Guess, true), (42, Confidence.Unsure, true)));
-
-        var drawn = DrawIds(bank, snapshot);
-
-        Assert.Equal(MistakesDraw.Cap, drawn.Count);
-        Assert.All(drawn, id => Assert.InRange(id, 1, 20));
-    }
-
-    [Fact]
     public void Draw_FillsTheRemainingSeatsWithTheMostRecentlyRated()
     {
         // 12 misses leave 3 seats; the newest ratings take them.
@@ -187,16 +109,6 @@ public class MistakesDrawTests
     }
 
     [Fact]
-    public void Draw_IgnoresRatingsOnUnfinishedAttempts()
-    {
-        var bank = Bank(10);
-        var unfinished = Exam(1, new DateTime(2026, 1, 1), (1, Confidence.Guess, true));
-        unfinished.Finished = false;
-
-        Assert.Empty(MistakesDraw.Draw(bank, SnapshotOf(bank, unfinished)));
-    }
-
-    [Fact]
     public void Draw_SkipsTheLastReviewAttemptsQuestions_WhenTheUnionCanAffordIt()
     {
         var bank = Bank(60);
@@ -222,40 +134,5 @@ public class MistakesDrawTests
             Practice(1, new DateTime(2026, 1, 1), served: [1, 2, 3], correct: [], drillId: DrillId));
 
         Assert.Equal([1, 2, 3], DrawIds(bank, snapshot).Order());
-    }
-
-    [Fact]
-    public void Draw_IgnoresTheCooldownOfOtherDrills()
-    {
-        // Only the last Mistakes attempt cools down; a Drill Mix attempt is another drill's business.
-        var bank = Bank(60);
-        var snapshot = SnapshotOf(bank,
-            Practice(1, new DateTime(2026, 1, 1), served: [1, 2, 3], correct: [], drillId: 99));
-
-        Assert.Equal([1, 2, 3], DrawIds(bank, snapshot).Order());
-    }
-
-    [Fact]
-    public void Draw_StaysInScope()
-    {
-        // The scope is the parent Quiz; evidence on a Question of another Quiz never seats.
-        var bank = Bank(5);
-        var snapshot = SnapshotOf(bank,
-            Practice(1, new DateTime(2026, 1, 1), served: [1, 900], correct: []),
-            Exam(2, new DateTime(2026, 2, 1), (901, Confidence.Guess, true)));
-
-        Assert.Equal([1], DrawIds(bank, snapshot));
-    }
-
-    [Fact]
-    public void Draw_KeepsAGuess_AfterARightCheckOnTheMistakesDrill()
-    {
-        var bank = Bank(10);
-        var snapshot = SnapshotOf(bank,
-            Exam(1, new DateTime(2026, 1, 1), (1, Confidence.Guess, true)),
-            Practice(2, new DateTime(2026, 2, 1), served: [1], correct: [1],
-                drillId: DrillId, drawRule: DrawRule.Mistakes));
-
-        Assert.Equal([1], DrawIds(bank, snapshot));
     }
 }

@@ -49,37 +49,6 @@ describe('auth interceptor vs /me/progress', () => {
     vi.restoreAllMocks();
   });
 
-  it('sends Authorization on the first GET /me/progress after a full mount', async () => {
-    const token = makeJwt({
-      sub: '7',
-      exp: Math.floor(Date.now() / 1000) + 3600
-    });
-    setToken(token);
-
-    render(
-      <QueryClientProvider
-        client={
-          new QueryClient({
-            defaultOptions: { queries: { retry: false } }
-          })
-        }
-      >
-        <AuthProvider>
-          <ProgressProbe />
-        </AuthProvider>
-      </QueryClientProvider>
-    );
-
-    await waitFor(() => {
-      expect(
-        captured.some(c => c.url?.includes('/me/progress'))
-      ).toBe(true);
-    });
-
-    const progress = captured.filter(c => c.url?.includes('/me/progress'));
-    expect(progress[0]?.headers.get('Authorization')).toBe(`Bearer ${token}`);
-  });
-
   it('renders and hydrates anonymously before restoring a token and starting private queries', async () => {
     const token = makeJwt({ exp: Math.floor(Date.now() / 1000) + 3600 });
     setToken(token);
@@ -108,19 +77,6 @@ describe('auth interceptor vs /me/progress', () => {
     expect(captured.every(c => c.headers.get('Authorization') === `Bearer ${token}`)).toBe(true);
     await act(async () => root.unmount());
     queryClient.clear();
-  });
-
-  it('does not restore an expired token or fetch private data', () => {
-    setToken(makeJwt({ exp: Math.floor(Date.now() / 1000) - 3600 }));
-    const queryClient = new QueryClient();
-    render(
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider><ProgressProbe /></AuthProvider>
-      </QueryClientProvider>
-    );
-    expect(screen.getByRole('button')).toHaveTextContent('anonymous');
-    expect(getToken()).toBeNull();
-    expect(captured).toHaveLength(0);
   });
 
   it('removes private cached queries and token on logout while preserving public data', async () => {

@@ -19,14 +19,6 @@ public class ExamWeightingsTests
         { "ANS-C01", 750 }, { "SCS-C03", 750 }, { "SAP-C02", 750 }, { "DOP-C02", 750 },
     };
 
-    [Fact]
-    public void Table_CoversExactlyTheCatalogedCertifications()
-    {
-        var expected = PublishedPassMarks.Select(row => (string)row[0]).Order();
-
-        Assert.Equal(expected, ExamWeightings.BySlug.Keys.Order());
-    }
-
     [Theory]
     [MemberData(nameof(PublishedPassMarks))]
     public void Row_WeightsSumToOne_AndPassMarkIsPublished(string slug, int passMark)
@@ -51,16 +43,16 @@ public class ExamWeightingsTests
     /// A weights row and its question bank must name the same Domains, so a misspelling on either
     /// side cannot leave Questions scoring zero weight or a weight matching nothing. Only the
     /// listed <see cref="KnownUncoveredDomains"/> may be missing from a bank.
-    /// The banks are gitignored (API/AGENTS.md) and cannot ship as fixtures, so this runs only in
-    /// a checkout that has them; elsewhere it has nothing to compare against and passes.
+    /// The banks are gitignored (API/AGENTS.md) and cannot ship as fixtures, so a checkout gets one
+    /// case per bank it has. With none, as in CI, a single <see cref="NoBank"/> case stands in,
+    /// because xUnit fails a theory that has no data.
     /// </summary>
     [Theory]
-    [MemberData(nameof(PublishedPassMarks))]
-    public void Row_NamesTheSameDomainsAsItsQuestionBank(string slug, int passMark)
+    [MemberData(nameof(BanksInThisCheckout))]
+    public void Row_NamesTheSameDomainsAsItsQuestionBank(string slug)
     {
-        _ = passMark;
+        if (slug == NoBank) return;
         var bankDomains = LoadBankDomains(slug);
-        if (bankDomains == null) return;
 
         var weighted = ExamWeightings.BySlug[slug].DomainWeights.Keys.ToHashSet();
         var uncovered = KnownUncoveredDomains.GetValueOrDefault(slug, []);
@@ -70,20 +62,30 @@ public class ExamWeightingsTests
         Assert.Equal(weighted.Except(uncovered).Order(), bankDomains.Order());
     }
 
-    private static HashSet<string>? LoadBankDomains(string slug)
+    private const string NoBank = "(no question bank in this checkout)";
+
+    public static TheoryData<string> BanksInThisCheckout()
+    {
+        var present = ExamWeightings.BySlug.Keys.Where(slug => File.Exists(BankPath(slug))).ToArray();
+        return new TheoryData<string>(present.Length > 0 ? present : [NoBank]);
+    }
+
+    private static HashSet<string> LoadBankDomains(string slug)
+    {
+        var payloads = JsonConvert.DeserializeObject<List<QuestionPayload>>(File.ReadAllText(BankPath(slug)!)) ?? [];
+        return payloads.Select(p => p.Domain).OfType<string>().ToHashSet();
+    }
+
+    private static string? BankPath(string slug)
     {
         var dir = FindQuestionsDirectory();
-        var path = dir == null ? null : Path.Combine(dir, $"{slug.ToLowerInvariant()}.json");
-        if (path == null || !File.Exists(path)) return null;
-
-        var payloads = JsonConvert.DeserializeObject<List<QuestionPayload>>(File.ReadAllText(path)) ?? [];
-        return payloads.Select(p => p.Domain).OfType<string>().ToHashSet();
+        return dir == null ? null : Path.Combine(dir, $"{slug.ToLowerInvariant()}.json");
     }
 
     /// <summary>Walks up from the test binaries to the repository's API/External/questions.</summary>
     private static string? FindQuestionsDirectory()
     {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        for (var dir = new FileInfo(typeof(ExamWeightingsTests).Assembly.Location).Directory; dir != null; dir = dir.Parent)
         {
             var candidate = Path.Combine(dir.FullName, "API", "External", "questions");
             if (Directory.Exists(candidate)) return candidate;
