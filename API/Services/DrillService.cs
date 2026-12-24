@@ -138,8 +138,8 @@ public class DrillService
     /// <summary>
     /// Commits one Question's answer (a Check) and returns instant feedback. Records an immutable
     /// Recorded Answer; rejects a Submission for the wrong quiz/drill, an already-finished one,
-    /// and a Question already Checked. Practice only (ADR 0002, ADR 0010): an Exam attempt never
-    /// reveals per-Question correctness.
+    /// a Question that was never served, and one already Checked. Practice only (ADR 0002,
+    /// ADR 0010): an Exam attempt never reveals per-Question correctness.
     /// </summary>
     public async Task<CheckAnswerResponseDto> CheckAnswer(int quizId, int drillId, int submissionId, int questionId, List<int> answerIds)
     {
@@ -153,6 +153,7 @@ public class DrillService
         SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId);
         SubmissionGrader.EnsureMode(submission, Mode.Practice);
         SubmissionGrader.EnsureNotFinished(submission);
+        SubmissionGrader.EnsureServed(submission, questionId);
 
         if (submission.RecordedAnswers.Any(r => r.QuestionId == questionId))
         {

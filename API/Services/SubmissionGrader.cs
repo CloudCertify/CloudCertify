@@ -159,5 +159,22 @@ public class SubmissionGrader
             $"Submission {submission.Id} is already finished (Score {submission.Score}); cannot resubmit");
     }
 
+    /// <summary>
+    /// Rejects a Question the Submission never served. Shared by the Exam answer and the drill
+    /// Check: a Check returns the answer key, so without this any Question's key could be read.
+    /// </summary>
+    /// <example><c>SubmissionGrader.EnsureServed(submission, questionId: 100);</c></example>
+    public static void EnsureServed(Submission submission, int questionId)
+    {
+        if (submission.ServedQuestionIds.Contains(questionId))
+        {
+            return;
+        }
+
+        throw new InvalidOperationException(
+            $"Question {questionId} was not served to submission {submission.Id}; " +
+            $"served questions are [{string.Join(", ", submission.ServedQuestionIds)}]");
+    }
+
     private static string Describe(int? drillId) => drillId?.ToString() ?? "none";
 }
