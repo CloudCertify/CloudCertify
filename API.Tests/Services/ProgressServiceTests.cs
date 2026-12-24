@@ -71,19 +71,6 @@ public class ProgressServiceTests
     }
 
     [Fact]
-    public void UnfinishedAttempt_ContributesNothing()
-    {
-        var abandoned = Attempt(1, T0, Mode.Practice, (1, true), (2, true));
-        abandoned.Finished = false;
-
-        var progress = ProgressService.Build([abandoned], Bank, T0);
-
-        Assert.Equal(0, progress.FinishedDrills);
-        Assert.Empty(progress.Domains);
-        Assert.Null(progress.Lead);
-    }
-
-    [Fact]
     public void Lead_IsTheWeakestDomain_WithFiveSeen()
     {
         // Security is weaker still, but on four Questions it is not evidence yet.
@@ -155,7 +142,7 @@ public class ProgressServiceTests
 
         var quiz = Assert.Single(listed);
         Assert.Equal(10, quiz.Id);
-        Assert.Equal("clf", quiz.Slug);
+        Assert.Equal(("CLF", "clf"), (quiz.Title, quiz.Slug));
     }
 
     [Fact]

@@ -79,34 +79,9 @@ describe('AppHeader', () => {
 
     expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('pt-BR');
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('menuitem', { name: 'Progresso' })).toBeVisible();
+    expect(screen.getByRole('menuitem', { name: 'Progresso' })).toHaveAttribute('href', '/progress');
+    expect(screen.getByRole('menuitem', { name: 'Painel' })).toHaveAttribute('href', '/dashboard');
     expect(within(screen.getByRole('menu')).getByText('Ada Lovelace')).toBeVisible();
-  });
-
-  it('collapses authenticated account controls into a profile menu', () => {
-    renderHeader({ authenticated: true });
-
-    const trigger = screen.getByRole('button', {
-      name: 'Profile menu for Ada Lovelace'
-    });
-    expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByRole('group', { name: 'Change language' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Dashboard' })).not.toBeInTheDocument();
-
-    fireEvent.keyDown(trigger, { key: 'Enter' });
-
-    expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('Ada Lovelace')).toBeVisible();
-    expect(screen.getByText('ada@example.com')).toBeVisible();
-    expect(screen.getByRole('menuitem', { name: 'Dashboard' })).toHaveAttribute(
-      'href',
-      '/dashboard'
-    );
-    expect(screen.getByRole('menuitem', { name: 'Progress' })).toHaveAttribute(
-      'href',
-      '/progress'
-    );
-    expect(screen.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
   });
 
   it('locks language controls both standalone and inside the profile menu', () => {

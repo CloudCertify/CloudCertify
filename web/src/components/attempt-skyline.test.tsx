@@ -110,11 +110,6 @@ describe('ExamStrip as the Navigator', () => {
 describe('QuestionCard in an Exam', () => {
   const card = { total: 3, question, selectedIds: [], onSelect: () => {}, onPrev: () => {}, onNext: () => {}, finishLabel: 'Finish Quiz', isSubmitting: false };
 
-  it('keeps a single Finish on the last Question', () => {
-    render(<QuestionCard {...card} index={2} onFinish={() => {}} />);
-    expect(screen.getAllByRole('button', { name: 'Finish Quiz' })).toHaveLength(1);
-  });
-
   it('describes the current Question on the Navigator and offers Finish away from the strip', () => {
     const onFinish = vi.fn();
     render(<QuestionCard {...card} index={1} onFinish={onFinish} onJump={() => {}} answered={[true, true, false]} confidences={[null, 'guess', null]} />);

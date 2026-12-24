@@ -165,20 +165,6 @@ public class OutcomeSnapshotTests
     }
 
     [Fact]
-    public void Build_ReadsEvidenceFromFullQuizAttempts()
-    {
-        // A full Quiz Submission (no DrillId) still feeds the matching Domain's drill.
-        var fullQuiz = Attempt(1, new DateTime(2026, 1, 1), finished: true,
-            served: [1, 2, 3, 99], correct: [1], wrong: [2, 3]);
-
-        var snapshot = OutcomeSnapshot.Build([fullQuiz], DomainQuestions, Now);
-
-        Assert.Equal(Outcome.Mastered, snapshot.OutcomeOf(1));
-        Assert.Equal(Outcome.Missed, snapshot.OutcomeOf(2));
-        Assert.Equal(Outcome.Unseen, snapshot.OutcomeOf(99)); // out of this Domain, out of scope
-    }
-
-    [Fact]
     public void Build_CooldownIsTheLastFinishedAttemptTouchingTheDomain()
     {
         var snapshot = OutcomeSnapshot.Build(

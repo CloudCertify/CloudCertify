@@ -112,6 +112,7 @@ describe('QuestionCard keyboard support', () => {
     unmount();
 
     render(<Harness question={singleQuestion} onFinish={onFinish} isLast />);
+    expect(screen.getAllByRole('button', { name: 'Finish Quiz' })).toHaveLength(1);
     fireEvent.keyDown(window, { key: 'Enter' });
     expect(onFinish).toHaveBeenCalledOnce();
   });

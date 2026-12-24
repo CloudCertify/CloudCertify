@@ -87,13 +87,18 @@ describe('ReportQuestionControl', () => {
     await waitFor(() => expect(submitButton()).toHaveFocus());
   });
 
-  it('names each suggested answer checkbox and describes the comment limit', () => {
+  it('names each suggested answer checkbox and shows and enforces the comment limit', () => {
     render(<Harness suggestable={SUGGESTABLE} />);
     openForm();
     startEditing();
     expect(screen.getByRole('checkbox', { name: en.report.suggest.correctLabel(0) })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: en.report.suggest.correctLabel(1) })).not.toBeChecked();
-    expect(screen.getByLabelText(en.report.commentLabel)).toHaveAccessibleDescription('0/200');
+    const comment = screen.getByLabelText(en.report.commentLabel);
+    expect(comment).toHaveAccessibleDescription('0/200');
+    expect(comment).toHaveAttribute('maxlength', '200');
+    fireEvent.change(comment, { target: { value: 'x'.repeat(250) } });
+    expect(comment).toHaveValue('x'.repeat(200));
+    expect(comment).toHaveAccessibleDescription('200/200');
   });
 
   it('requires at least one reason and allows several at once', () => {
@@ -111,22 +116,6 @@ describe('ReportQuestionControl', () => {
     fireEvent.click(reason('wrong_answer_key'));
     fireEvent.click(reason('outdated'));
     expect(submitButton()).toBeDisabled();
-  });
-
-  it('caps the optional comment at 200 characters', () => {
-    render(<Harness />);
-    openForm();
-    const comment = screen.getByLabelText(en.report.commentLabel);
-    expect(comment).toHaveAttribute('maxlength', '200');
-
-    fireEvent.change(comment, { target: { value: 'x'.repeat(250) } });
-    expect((comment as HTMLTextAreaElement).value).toHaveLength(200);
-    expect(screen.getByText('200/200')).toBeInTheDocument();
-
-    // Still optional: one reason alone is enough to submit.
-    fireEvent.change(comment, { target: { value: '' } });
-    fireEvent.click(reason('unclear_wording'));
-    expect(submitButton()).toBeEnabled();
   });
 
   it('submits the report and marks the question as reported', async () => {

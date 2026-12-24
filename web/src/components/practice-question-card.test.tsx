@@ -48,6 +48,8 @@ describe('PracticeQuestionCard report control', () => {
   it('locks mouse and keyboard selection while the answer is being checked', () => {
     const onSelect = vi.fn();
     renderCard('answering', { isChecking: true, onSelect });
+    // The answer key is still secret, so there is nothing to report yet.
+    expect(screen.queryByRole('button', { name: 'Report a problem' })).not.toBeInTheDocument();
     const beta = screen.getByRole('radio', { name: 'Beta' });
     expect(beta).toHaveAttribute('aria-disabled', 'true');
     beta.focus();
@@ -76,13 +78,6 @@ describe('PracticeQuestionCard report control', () => {
     expect(onCheck).not.toHaveBeenCalled();
     rerender(<PracticeQuestionCard {...props} phase='revealed' reveal={{ isCorrect: true, correctAnswerIds: [10], selectedAnswerIds: [10] }} isChecking={false} />);
     expect(screen.getByRole('button', { name: /continue/i })).toHaveFocus();
-  });
-
-  it('is not reachable before the question has been Checked', () => {
-    renderCard('answering');
-    expect(
-      screen.queryByRole('button', { name: 'Report a problem' })
-    ).not.toBeInTheDocument();
   });
 
   it('is shown in the post-Check feedback state', () => {

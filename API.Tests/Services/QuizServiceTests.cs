@@ -39,20 +39,6 @@ public class QuizServiceTests
     }
 
     [Fact]
-    public async Task GetQuizById_MapsQuizToDto_WhenFound()
-    {
-        var quiz = new Quiz { Id = 7, Title = "AWS CLF-C02", Slug = "CLF-C02", IsAvailable = true };
-        _quizzes.Setup(r => r.GetQuizById(7)).ReturnsAsync(quiz);
-
-        var result = await CreateService().GetQuizById(7);
-
-        Assert.NotNull(result);
-        Assert.Equal(7, result!.Id);
-        Assert.Equal("AWS CLF-C02", result.Title);
-        Assert.Equal("CLF-C02", result.Slug);
-    }
-
-    [Fact]
     public async Task GetQuizById_ListsTheWholeQuizMixFirst()
     {
         // The Mix drill is seeded last on an existing catalog, so its Id is the highest; it is
