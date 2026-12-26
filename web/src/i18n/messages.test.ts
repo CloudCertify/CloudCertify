@@ -19,7 +19,5 @@ describe('message dictionaries', () => {
   it.each([en, pt])('uses singular question counts and distinct answer names', t => {
     expect(t.common.questions(1)).not.toEqual(t.common.questions(2).replace('2', '1'));
     expect(t.report.suggest.correctLabel(0)).not.toBe(t.report.suggest.correctLabel(1));
-    expect(t.demoQuiz).toHaveLength(3);
-    expect(t.demoQuiz.every(question => question.options.length === 4)).toBe(true);
   });
 });

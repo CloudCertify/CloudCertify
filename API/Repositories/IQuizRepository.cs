@@ -6,7 +6,6 @@ namespace API.Repositories;
 public interface IQuizRepository
 {
     Task Create(Quiz quiz);
-    Task CreateMany(List<Quiz> quizzes);
     Task<Quiz?> GetQuizById(int quizId);
     Task<Quiz?> GetQuizBySlug(string slug);
     Task<List<Quiz>> GetQuizzes();

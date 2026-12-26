@@ -109,7 +109,6 @@ export function DrillSessionPage() {
 
             <QuestionReview
               questions={result.questions}
-              heading={t.review.reviewHeading}
               renderReportControl={question =>
                 drillDetail.submissionId == null ? null : (
                   <ReportQuestionControl

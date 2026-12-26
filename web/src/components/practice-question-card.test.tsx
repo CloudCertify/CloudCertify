@@ -39,6 +39,7 @@ function renderCard(phase: 'answering' | 'revealed', { isChecking = false, onSel
       isChecking={isChecking}
       isFinishing={false}
       isLast={false}
+      exitHref='/quiz/1'
       reportControl={<button type='button'>Report a problem</button>}
     />
   );
@@ -65,7 +66,7 @@ describe('PracticeQuestionCard report control', () => {
     const onCheck = vi.fn();
     const props = {
       index: 0, total: 2, question, selectedIds: [10], onSelect: () => {}, onCheck,
-      onContinue: () => {}, canCheck: true, isFinishing: false, isLast: false
+      onContinue: () => {}, canCheck: true, isFinishing: false, isLast: false, exitHref: '/quiz/1'
     };
     const { rerender } = render(<PracticeQuestionCard {...props} phase='answering' reveal={null} isChecking={false} />);
     const button = screen.getByRole('button', { name: 'Check' });

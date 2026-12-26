@@ -5,12 +5,6 @@ namespace API.Repositories;
 
 public class DrillRepository(ApplicationDbContext context) : IDrillRepository
 {
-    public async Task Create(Drill drill)
-    {
-        await context.Drill.AddAsync(drill);
-        await context.SaveChangesAsync();
-    }
-
     public async Task CreateMany(List<Drill> drills)
     {
         await context.Drill.AddRangeAsync(drills);
@@ -34,10 +28,5 @@ public class DrillRepository(ApplicationDbContext context) : IDrillRepository
     {
         context.Drill.UpdateRange(drills);
         await context.SaveChangesAsync();
-    }
-
-    public async Task<List<Drill>> GetAllDrills()
-    {
-        return await context.Drill.ToListAsync();
     }
 }

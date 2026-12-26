@@ -29,17 +29,13 @@ export const en = {
     progress: 'Progress',
     backToDashboard: 'Back to Dashboard',
     backToCertification: 'Back to Certification',
-    back: 'Back',
     soon: 'Soon',
     starting: 'Starting...',
     submitting: 'Submitting...',
     tryAgain: 'Try Again',
     next: 'Next',
     previous: 'Previous',
-    pass: 'PASS',
-    fail: 'FAIL',
     correct: 'Correct',
-    incorrect: 'Incorrect',
     questions: (count: number) => count === 1 ? '1 Question' : `${count} Questions`
   },
 
@@ -286,26 +282,6 @@ export const en = {
     reviewMistakes: 'Review my mistakes'
   },
 
-  demoQuiz: [
-    {
-      question: 'Which of the following is NOT a benefit of using AWS Lambda?',
-      options: [
-        'AWS Lambda runs code without provisioning or managing servers.',
-        'AWS Lambda provides resizable compute capacity in the cloud.',
-        'There is no charge when your AWS Lambda code is not running.',
-        'AWS Lambda can be called directly from any mobile app.'
-      ]
-    },
-    {
-      question: 'Which AWS service is designed for storing and retrieving objects and is known for its durability?',
-      options: ['Amazon EC2', 'Amazon S3', 'Amazon RDS', 'Amazon VPC']
-    },
-    {
-      question: 'Which AWS service provides a virtual network dedicated to your AWS account?',
-      options: ['Amazon VPC', 'AWS Direct Connect', 'Amazon Route 53', 'AWS Transit Gateway']
-    }
-  ],
-
   question: {
     counter: (index: number, total: number) => `Question ${index} of ${total}`,
     selectAnswers: (count: number) => `Select ${count} answers`,
@@ -325,7 +301,6 @@ export const en = {
   shortcuts: {
     select: 'select',
     check: 'check',
-    continue: 'continue',
     next: 'next',
     finish: 'finish',
     navigate: 'navigate'
@@ -423,11 +398,7 @@ export const en = {
     rowLabel: (index: number) => `Question ${index}:`,
     stripLabel: 'Exam questions',
     stripQuestion: (index: number, correct: boolean) => `Question ${index}, ${correct ? 'correct' : 'incorrect'}`,
-    summaryHeading: 'Question summary',
     reviewHeading: 'Question review',
-    questionLabel: (index: number, text: string) => `Question ${index}: ${text}`,
-    clickToView: (correct: boolean) =>
-      `${correct ? 'Correct' : 'Incorrect'}. Click to view details`,
     explanation: 'Explanation',
     yourAnswer: '(Your answer)',
     correctAnswer: '(Correct answer)',
@@ -469,7 +440,6 @@ export const en = {
     domainBreakdown: 'Domain breakdown',
     domainStats: (correct: number, total: number, pct: number, weight: number) =>
       `${correct}/${total} (${pct}%) · weight ${weight}%`,
-    restartQuiz: 'Restart Quiz',
     submitError:
       'Could not submit this attempt. It may already be finished. Use "Try Again" to start a new one.',
     answerError: 'Could not save that answer. Check your connection and pick it again.',

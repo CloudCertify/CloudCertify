@@ -35,7 +35,7 @@ type QuestionCardProps = {
   /** Rating is offered when this is passed; it stays optional for the visitor. */
   onRate?: (confidence: Confidence) => void;
   /** Where the leave control goes. */
-  exitHref?: string;
+  exitHref: string;
   /** A short notice in the dock, such as answers still saving. */
   notice?: ReactNode;
 };
@@ -61,7 +61,7 @@ export function QuestionCard({
   onJump,
   confidence = null,
   onRate,
-  exitHref = '/quiz',
+  exitHref,
   notice
 }: QuestionCardProps) {
   const { t } = useI18n();

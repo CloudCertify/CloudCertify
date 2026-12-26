@@ -206,12 +206,6 @@ internal class InMemoryQuizRepository : IQuizRepository
         return Task.CompletedTask;
     }
 
-    public Task CreateMany(List<Quiz> quizzes)
-    {
-        quizzes.ForEach(q => Store.Add(CloneWithId(q)));
-        return Task.CompletedTask;
-    }
-
     public Task<Quiz?> GetQuizBySlug(string slug) =>
         Task.FromResult(Store.FirstOrDefault(q => string.Equals(q.Slug, slug, StringComparison.OrdinalIgnoreCase)));
 
@@ -260,7 +254,5 @@ internal class InMemoryDrillRepository : IDrillRepository
         Task.FromResult(Store.Where(s => s.QuizId == quizId).ToList());
 
     public Task UpdateMany(List<Drill> drills) => Task.CompletedTask;
-    public Task<List<Drill>> GetAllDrills() => Task.FromResult(Store.ToList());
-    public Task Create(Drill drill) => throw new NotSupportedException();
     public Task<Drill?> GetDrillById(int drillId) => throw new NotSupportedException();
 }

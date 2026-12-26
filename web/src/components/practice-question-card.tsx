@@ -41,7 +41,7 @@ type PracticeQuestionCardProps = {
   /** Per Question, in order: checked right, checked wrong, or not checked yet. */
   outcomes?: (boolean | null)[];
   /** Where the leave control goes. */
-  exitHref?: string;
+  exitHref: string;
   /** Shown above the Question: the Drill's make-up, before the first answer. */
   banner?: ReactNode;
   /**
@@ -70,7 +70,7 @@ export function PracticeQuestionCard({
   isFinishing,
   isLast,
   outcomes = Array.from({ length: total }, () => null),
-  exitHref = '/quiz',
+  exitHref,
   banner,
   reportControl
 }: PracticeQuestionCardProps) {

@@ -11,8 +11,6 @@ type Filter = 'all' | 'wrong' | 'right';
 
 type QuestionReviewProps = {
   questions: QuizResultQuestionDto[];
-  /** Defaults to the localized "Question summary". */
-  heading?: string;
   /**
    * Report control for a reviewed Question (issue #41). Omitted for full Quiz
    * results, where reporting is not offered yet.
@@ -31,7 +29,7 @@ type QuestionReviewProps = {
  * the visitor picked, the right answer, how sure they were and the explanation. The
  * misses are one tap away.
  */
-export function QuestionReview({ questions, heading, renderReportControl, target, onOpenChange, className }: QuestionReviewProps) {
+export function QuestionReview({ questions, renderReportControl, target, onOpenChange, className }: QuestionReviewProps) {
   const { t } = useI18n();
   const headingId = useId();
   const list = useRef<HTMLDivElement>(null);
@@ -70,7 +68,7 @@ export function QuestionReview({ questions, heading, renderReportControl, target
   return (
     <section aria-labelledby={headingId} className={cn('scroll-mt-20', className)}>
       <h2 id={headingId} className='text-xl font-black'>
-        {heading ?? t.review.summaryHeading}
+        {t.review.reviewHeading}
       </h2>
       <div className='mt-3 flex flex-wrap gap-2'>
         {filters.map(item => (
