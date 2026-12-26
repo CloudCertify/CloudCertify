@@ -538,7 +538,7 @@ function MovementPanel({
 }
 
 export function ProgressPage() {
-  const { isAuthenticated } = useAuth();
+  const { isReady, isAuthenticated } = useAuth();
   const { t } = useI18n();
   const [selectedQuizId, setSelectedQuizId] = useState<number | null>(null);
   const { starting: startingTarget, start } = useStartAttempt();
@@ -583,7 +583,9 @@ export function ProgressPage() {
 
   let content: ReactNode;
 
-  if (unauthorized) {
+  if (!isReady) {
+    content = <ProgressLoading />;
+  } else if (unauthorized) {
     content = <SignInGate />;
   } else if (progressList.isLoading) {
     content = <ProgressLoading />;
