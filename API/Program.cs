@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using API;
 using API.External;
@@ -9,8 +10,7 @@ using API.Services.Auth;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Any;
-using Microsoft.OpenApi.Models;
+using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 
 DotNetEnv.Env.TraversePath().Load();
@@ -21,16 +21,35 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi(options =>
 {
+    // .NET 10 defaults to 3.1; the web client is generated from a 3.0 document.
+    options.OpenApiVersion = OpenApiSpecVersion.OpenApi3_0;
+
     options.AddDocumentTransformer((document, context, ct) =>
     {
         document.Info.Title = "CloudCertify API";
         document.Info.Description = "CloudCertify API — a cloud certification quiz and exam prep platform.";
         document.Info.Version = "v1";
-        document.Servers.Add(new OpenApiServer
+        (document.Servers ??= []).Add(new OpenApiServer
         {
             Url = "https://api-cloudcertify.snowye.dev",
             Description = "Production"
         });
+        return Task.CompletedTask;
+    });
+
+    // .NET 10 publishes a nullable object or enum property as oneOf [null, $ref]. Put the null
+    // back on the referenced schema, the shape the web client is generated from.
+    options.AddDocumentTransformer((document, context, ct) =>
+    {
+        foreach (var schema in document.Components!.Schemas!.Values)
+        {
+            foreach (var (name, property) in schema.Properties?.ToList() ?? [])
+            {
+                if (property.OneOf?.OfType<OpenApiSchemaReference>().SingleOrDefault() is not { } reference) continue;
+                ((OpenApiSchema)document.Components.Schemas[reference.Reference.Id!]).Type |= JsonSchemaType.Null;
+                schema.Properties![name] = reference;
+            }
+        }
         return Task.CompletedTask;
     });
 
@@ -55,17 +74,21 @@ builder.Services.AddOpenApi(options =>
         var type = underlying ?? context.JsonTypeInfo.Type;
         if (type.IsEnum)
         {
-            schema.Type = "string";
+            schema.Type = JsonSchemaType.String;
             schema.Format = null;
             schema.Enum = Enum.GetNames(type)
-                .Select(n => (IOpenApiAny)new OpenApiString(
-                    JsonNamingPolicy.SnakeCaseLower.ConvertName(n)))
+                .Select(n => (JsonNode)JsonNamingPolicy.SnakeCaseLower.ConvertName(n))
                 .ToList();
         }
 
         return Task.CompletedTask;
     });
 });
+
+// OpenAPI reads these options, not the controllers' own below: without Strict, .NET 10 publishes
+// every number as "integer or string".
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
 builder.Services.AddDbContext<ApplicationDbContext>(
     options => options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
