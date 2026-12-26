@@ -34,12 +34,6 @@ public class DrillService
 
     private DateTime Now => _timeProvider.GetUtcNow().UtcDateTime;
 
-    public async Task<List<DrillDto>> GetDrillsByQuizId(int quizId)
-    {
-        var drills = await _drillRepository.GetDrillsByQuizId(quizId);
-        return DrillListing.Ordered(drills).Select(MapDrillToDto).ToList();
-    }
-
     /// <summary>
     /// Starts a Drill attempt for a logged-in User (userId) or anonymous visitor (email) —
     /// exactly one (ADR 0003).
@@ -255,19 +249,6 @@ public class DrillService
             Due = Count(snapshot.IsDue),
             Unseen = Count(id => snapshot.OutcomeOf(id) == Outcome.Unseen),
             Mastered = Count(id => snapshot.OutcomeOf(id) == Outcome.Mastered && !snapshot.IsDue(id)),
-        };
-    }
-
-    private static DrillDto MapDrillToDto(Drill sq)
-    {
-        return new DrillDto
-        {
-            Id = sq.Id,
-            Title = sq.Title,
-            Domain = sq.Domain,
-            DrawRule = sq.DrawRule,
-            Slug = sq.Slug,
-            IsAvailable = sq.IsAvailable
         };
     }
 }

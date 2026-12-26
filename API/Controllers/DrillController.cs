@@ -24,16 +24,6 @@ public class DrillController : ControllerBase
     }
 
     /// <summary>
-    /// Get all drills for a quiz
-    /// </summary>
-    [HttpGet]
-    public async Task<ActionResult<List<DrillDto>>> GetDrills(int quizId)
-    {
-        var drills = await _drillService.GetDrillsByQuizId(quizId);
-        return Ok(drills);
-    }
-
-    /// <summary>
     /// Start a drill session. Anonymous callers must send an email; a bearer token
     /// makes the attempt User-owned and any body email is ignored (ADR 0003).
     /// Question content is served in the Accept-Language header's language

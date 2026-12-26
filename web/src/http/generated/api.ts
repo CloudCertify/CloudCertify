@@ -26,7 +26,6 @@ import type {
   CheckAnswerResponseDto,
   CreateReportRequestDto,
   DrillDetailDto,
-  DrillDto,
   FinishDrillRequestDto,
   GetAuthProviderCallbackParams,
   GetAuthProviderLoginParams,
@@ -460,20 +459,6 @@ export const postReports = (
       {url: `/reports`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
       data: createReportRequestDto, signal
-    },
-      options);
-    }
-
-
-
-export const getQuizQuizIdDrills = (
-    quizId: number,
- options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
-) => {
-
-
-      return customInstance<DrillDto[]>(
-      {url: `/quiz/${quizId}/drills`, method: 'GET', signal
     },
       options);
     }
