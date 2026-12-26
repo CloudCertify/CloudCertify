@@ -35,7 +35,7 @@ public class AttemptOwnershipTests : IAsyncLifetime
 
     [Theory]
     [MemberData(nameof(Callers))]
-    public async Task OnlyItsUser_MayActOnAnAttemptStartedLoggedIn(
+    public async Task AnUnfinishedAttemptStartedLoggedIn_TakesOnlyItsUser(
         string action, string? email, int? ownerId, int? callerId, bool allowed)
     {
         var practice = action.StartsWith("drills");
@@ -44,10 +44,8 @@ public class AttemptOwnershipTests : IAsyncLifetime
             Id = 5, QuizId = 1, DrillId = practice ? 2 : null, Mode = practice ? Mode.Practice : Mode.Exam,
             Email = email, UserId = ownerId, ServedQuestionIds = [100]
         };
-        _api.Submissions.Setup(r => r.GetById(5)).ReturnsAsync(submission);
+        ServeAttempt(submission);
         _api.Submissions.Setup(r => r.RecordAnswer(It.IsAny<RecordedAnswer>())).ReturnsAsync((RecordedAnswer answer) => answer);
-        _api.Quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(new Quiz { Id = 1, Slug = "XYZ-C99" });
-        _api.Questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>())).ReturnsAsync([Question(100, "D", [7], [8])]);
 
         var response = await _api.Post($"/quiz/1/{action}",
             new { submissionId = 5, questionId = 100, answerIds = new[] { 7 } }, callerId);
@@ -58,23 +56,65 @@ public class AttemptOwnershipTests : IAsyncLifetime
         Assert.Equal(allowed ? 1 : 0, writes);
     }
 
+    public static TheoryData<string, string?, int?, int?, bool> Readers()
+    {
+        var cases = new TheoryData<string, string?, int?, int?, bool>();
+        foreach (var action in new[] { "submit", "drills/2/check", "drills/2/finish" })
+        {
+            //        action, Email,     UserId, caller, allowed
+            cases.Add(action, null,      7,      7,      true);  // started logged in: its User
+            cases.Add(action, null,      7,      8,      false);
+            cases.Add(action, null,      7,      null,   false);
+            cases.Add(action, "u@e.com", 7,      7,      true);  // Claimed: now its User's history
+            cases.Add(action, "u@e.com", 7,      8,      false);
+            cases.Add(action, "u@e.com", 7,      null,   false);
+            cases.Add(action, "u@e.com", null,   null,   true);  // anonymous: addressed by id
+        }
+
+        return cases;
+    }
+
+    [Theory]
+    [MemberData(nameof(Readers))]
+    public async Task AFinishedAttemptWithAUser_IsReadBackOnlyToThatUser(
+        string action, string? email, int? ownerId, int? callerId, bool allowed)
+    {
+        var practice = action.StartsWith("drills");
+        ServeAttempt(new Submission
+        {
+            Id = 5, QuizId = 1, DrillId = practice ? 2 : null, Mode = practice ? Mode.Practice : Mode.Exam,
+            Email = email, UserId = ownerId, ServedQuestionIds = [100],
+            RecordedAnswers = [Stamped(100, true, 7)], Finished = true, Score = 100
+        });
+
+        var response = await _api.Post($"/quiz/1/{action}",
+            new { submissionId = 5, questionId = 100, answerIds = new[] { 8 } }, callerId);
+
+        Assert.Equal(allowed ? 200 : 403, (int)response.StatusCode);
+    }
+
     [Theory]
     [InlineData("submit", Mode.Exam)]
-    [InlineData("drills/2/check", Mode.Practice)]
     [InlineData("drills/2/finish", Mode.Practice)]
-    public async Task AFinishedAttempt_IsReadBackOnlyToItsUser(string action, Mode mode)
+    public async Task AClaimedAttempt_FinishesWithNoToken_ThenAnswersOnlyToItsUser(string action, Mode mode)
     {
-        _api.Submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
+        // One stored Submission across the requests: the first finds it unfinished and finishes it.
+        ServeAttempt(new Submission
         {
-            Id = 5, QuizId = 1, DrillId = mode == Mode.Practice ? 2 : null, Mode = mode, UserId = 7,
-            ServedQuestionIds = [100], RecordedAnswers = [Stamped(100, true, 7)], Finished = true, Score = 100
+            Id = 5, QuizId = 1, DrillId = mode == Mode.Practice ? 2 : null, Mode = mode,
+            Email = "u@e.com", UserId = 7, ServedQuestionIds = [100], RecordedAnswers = [Stamped(100, true, 7)]
         });
+        var body = new { submissionId = 5 };
+
+        Assert.Equal(200, (int)(await _api.Post($"/quiz/1/{action}", body)).StatusCode);
+        Assert.Equal(403, (int)(await _api.Post($"/quiz/1/{action}", body)).StatusCode);
+        Assert.Equal(200, (int)(await _api.Post($"/quiz/1/{action}", body, userId: 7)).StatusCode);
+    }
+
+    private void ServeAttempt(Submission submission)
+    {
+        _api.Submissions.Setup(r => r.GetById(5)).ReturnsAsync(submission);
         _api.Quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(new Quiz { Id = 1, Slug = "XYZ-C99" });
         _api.Questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>())).ReturnsAsync([Question(100, "D", [7], [8])]);
-        var body = new { submissionId = 5, questionId = 100, answerIds = new[] { 8 } };
-
-        Assert.Equal(200, (int)(await _api.Post($"/quiz/1/{action}", body, userId: 7)).StatusCode);
-        Assert.Equal(403, (int)(await _api.Post($"/quiz/1/{action}", body, userId: 8)).StatusCode);
-        Assert.Equal(403, (int)(await _api.Post($"/quiz/1/{action}", body)).StatusCode);
     }
 }

@@ -142,15 +142,17 @@ public class SubmissionGrader
     /// #12). Shared by Answer, Check, Submit and Finish so the ownership rule has one definition.
     /// </summary>
     /// <remarks>
-    /// Only an attempt started logged in is held to its User. One started anonymously stays
-    /// addressed by id even after Claiming, which also stamps UserId on attempts still running in
-    /// a tab that has no token; Email is what tells the two apart, since Claiming keeps it (ADR
-    /// 0003). 403 and never 401: the web app drops its session on a 401.
+    /// A Submission with a User answers only to that User, with one exception: Claiming also stamps
+    /// UserId on attempts still running in a tab that has no token, so until it is finished a
+    /// Claimed one stays addressed by id. Email is what marks it, since Claiming keeps it. Once
+    /// finished it is its User's history. Call this before anything sets Finished (ADR 0003).
+    /// 403 and never 401: the web app drops its session on a 401.
     /// </remarks>
     /// <example><c>SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId, callerUserId: 42);</c></example>
     public static void EnsureBelongsTo(Submission submission, int expectedQuizId, int? expectedDrillId, int? callerUserId)
     {
-        if (submission.UserId != null && submission.Email == null && submission.UserId != callerUserId)
+        var stillRunningClaimed = submission.Email != null && !submission.Finished;
+        if (submission.UserId != null && submission.UserId != callerUserId && !stillRunningClaimed)
         {
             throw new AttemptRefusedException(StatusCodes.Status403Forbidden,
                 $"Submission {submission.Id} belongs to a User; expected that User's token");
