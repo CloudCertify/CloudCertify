@@ -225,7 +225,8 @@ internal class InMemoryQuizRepository : IQuizRepository
     }
 
     public Task Update(Quiz quiz) => Task.CompletedTask;
-    public Task<List<Quiz>> GetQuizzes() => Task.FromResult(Store.ToList());
+    public Task<List<CountedQuiz>> GetQuizzes() => throw new NotSupportedException();
+    public Task<CountedQuiz?> GetCountedQuiz(int quizId) => throw new NotSupportedException();
     public Task<Quiz?> GetQuizById(int quizId) => throw new NotSupportedException();
 
     private Quiz CloneWithId(Quiz quiz) => new()

@@ -32,8 +32,9 @@ public class QuizService
             .Select(ToDto);
     }
 
-    public static QuizDto ToDto(Quiz q)
+    public static QuizDto ToDto(CountedQuiz counted)
     {
+        var q = counted.Quiz;
         return new QuizDto
         {
             Id = q.Id,
@@ -45,7 +46,7 @@ public class QuizService
             QuizLevel = q.QuizLevel,
             Slug = q.Slug,
             CreatedAt = q.CreatedAt,
-            QuestionCount = q.Questions?.Count ?? 0,
+            QuestionCount = counted.QuestionCount,
             MinQuestions = q.MinQuestions,
             MaxQuestions = q.MaxQuestions,
             Drills = q.Drills == null ? null : DrillListing.Ordered(q.Drills).Select(sq => new DrillDto
@@ -62,7 +63,7 @@ public class QuizService
     
     public async Task<QuizDto?> GetQuizById(int quizId)
     {
-        var quiz = await _quizRepository.GetQuizById(quizId);
+        var quiz = await _quizRepository.GetCountedQuiz(quizId);
         
         if (quiz == null)
         {
@@ -91,7 +92,7 @@ public class QuizService
              throw new InvalidOperationException("Quiz is not available");
          }
 
-          var pool = quiz.Questions?.ToList() ?? new List<Question>();
+          var pool = await _questionRepository.GetQuestionsByQuizId(quizId);
           var count = ResolveQuestionCount(quiz, pool.Count);
           var randomQuestions = pool.OrderBy(q => Guid.NewGuid()).Take(count).ToList();
 

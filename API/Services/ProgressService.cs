@@ -32,7 +32,7 @@ public class ProgressService(
             .ToHashSet();
 
         var quizzes = await quizRepository.GetQuizzes();
-        return quizzes.Where(q => finishedIds.Contains(q.Id)).Select(QuizService.ToDto).ToList();
+        return quizzes.Where(q => finishedIds.Contains(q.Quiz.Id)).Select(QuizService.ToDto).ToList();
     }
 
     /// <summary>Progress on one Quiz, or null when the Quiz is missing.</summary>

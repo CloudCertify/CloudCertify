@@ -132,8 +132,8 @@ public class ProgressServiceTests
         var quizzes = new Mock<IQuizRepository>();
         quizzes.Setup(r => r.GetQuizzes()).ReturnsAsync(
         [
-            new Quiz { Id = 10, Title = "CLF", Description = "", IconName = "aws", Slug = "clf" },
-            new Quiz { Id = 11, Title = "SAA", Description = "", IconName = "aws", Slug = "saa" },
+            new CountedQuiz(new Quiz { Id = 10, Title = "CLF", Description = "", IconName = "aws", Slug = "clf" }, 596),
+            new CountedQuiz(new Quiz { Id = 11, Title = "SAA", Description = "", IconName = "aws", Slug = "saa" }, 300),
         ]);
 
         var listed = await new ProgressService(
@@ -142,7 +142,7 @@ public class ProgressServiceTests
 
         var quiz = Assert.Single(listed);
         Assert.Equal(10, quiz.Id);
-        Assert.Equal(("CLF", "clf"), (quiz.Title, quiz.Slug));
+        Assert.Equal(("CLF", "clf", 596), (quiz.Title, quiz.Slug, quiz.QuestionCount));
     }
 
     [Fact]

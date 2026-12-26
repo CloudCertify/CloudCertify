@@ -20,8 +20,6 @@ public class QuizRepository(ApplicationDbContext context) : IQuizRepository
     public async Task<Quiz?> GetQuizById(int quizId)
     {
         return await context.Quiz
-            .Include(q => q.Questions)
-            .ThenInclude(q => q.Answers)
             .Include(q => q.Drills)
             .FirstOrDefaultAsync(q => q.Id == quizId);
     }
@@ -60,11 +58,24 @@ public class QuizRepository(ApplicationDbContext context) : IQuizRepository
         await context.SaveChangesAsync();
     }
 
-    public async Task<List<Quiz>> GetQuizzes()
+    public async Task<List<CountedQuiz>> GetQuizzes()
     {
-        return await context.Quiz
-            .Include(q => q.Questions)
-            .Include(q => q.Drills)
-            .ToListAsync();
+        return await Counted(context.Quiz).ToListAsync();
     }
+
+    /// <summary>One Quiz as <see cref="GetQuizzes"/> lists it, or null when it is missing.</summary>
+    /// <example>var counted = await quizRepository.GetCountedQuiz(quizId);</example>
+    public async Task<CountedQuiz?> GetCountedQuiz(int quizId)
+    {
+        return await Counted(context.Quiz.Where(q => q.Id == quizId)).FirstOrDefaultAsync();
+    }
+
+    // A bank holds hundreds of Questions in two languages, so it is counted, never loaded.
+    private static IQueryable<CountedQuiz> Counted(IQueryable<Quiz> quizzes) =>
+        quizzes
+            .Include(q => q.Drills)
+            .OrderBy(q => q.Id)
+            // In one joined query the count would run again for every Drill row.
+            .AsSplitQuery()
+            .Select(q => new CountedQuiz(q, q.Questions.Count));
 }

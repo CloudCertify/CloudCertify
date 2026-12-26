@@ -31,7 +31,7 @@ public class QuizServiceTests
     [Fact]
     public async Task GetQuizById_ReturnsNull_WhenQuizMissing()
     {
-        _quizzes.Setup(r => r.GetQuizById(99)).ReturnsAsync((Quiz?)null);
+        _quizzes.Setup(r => r.GetCountedQuiz(99)).ReturnsAsync((CountedQuiz?)null);
 
         var result = await CreateService().GetQuizById(99);
 
@@ -54,12 +54,24 @@ public class QuizServiceTests
                 new Drill { Id = 4, QuizId = 7, Title = "Mix", DrawRule = DrawRule.DrillMix, Slug = "mix" },
             ],
         };
-        _quizzes.Setup(r => r.GetQuizById(7)).ReturnsAsync(quiz);
+        _quizzes.Setup(r => r.GetCountedQuiz(7)).ReturnsAsync(new CountedQuiz(quiz, 596));
 
         var result = await CreateService().GetQuizById(7);
 
         Assert.Equal([4, 1, 2, 3], result!.Drills!.Select(d => d.Id));
         Assert.Equal("CLF-C02", result.Slug);
+        Assert.Equal(596, result.QuestionCount);
+    }
+
+    [Fact]
+    public async Task GetQuizzes_ReportsEachBankSize()
+    {
+        _quizzes.Setup(r => r.GetQuizzes()).ReturnsAsync(
+            [new CountedQuiz(new Quiz { Id = 1 }, 596), new CountedQuiz(new Quiz { Id = 2 }, 0)]);
+
+        var listed = await CreateService().GetQuizzes();
+
+        Assert.Equal([(1, 596), (2, 0)], listed.Select(q => (q.Id, q.QuestionCount)));
     }
 
     [Fact]
@@ -92,10 +104,10 @@ public class QuizServiceTests
         // an adaptive or immediate-feedback exam is unreachable (ADR 0010).
         var quiz = new Quiz
         {
-            Id = 1, Title = "Quiz", Slug = "q", IsAvailable = true,
-            Questions = new List<Question> { Question(100, "D", correctIds: [1], wrongIds: [2]) }
+            Id = 1, Title = "Quiz", Slug = "q", IsAvailable = true
         };
         _quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(quiz);
+        _questions.Setup(r => r.GetQuestionsByQuizId(1)).ReturnsAsync([Question(100, "D", correctIds: [1], wrongIds: [2])]);
 
         var result = await CreateService().StartQuiz(1, "user@example.com", null);
 
@@ -127,10 +139,10 @@ public class QuizServiceTests
     {
         var quiz = new Quiz
         {
-            Id = 1, Title = "Quiz", Slug = "q", IsAvailable = true,
-            Questions = new List<Question> { Question(100, "D", correctIds: [1], wrongIds: [2]) }
+            Id = 1, Title = "Quiz", Slug = "q", IsAvailable = true
         };
         _quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(quiz);
+        _questions.Setup(r => r.GetQuestionsByQuizId(1)).ReturnsAsync([Question(100, "D", correctIds: [1], wrongIds: [2])]);
 
         // A token-derived userId wins: any body email is ignored, not stored (ADR 0003).
         await CreateService().StartQuiz(1, "stale@client.com", userId: 42);
@@ -162,15 +174,16 @@ public class QuizServiceTests
         Assert.Equal(2, served);
     }
 
-    private static Quiz AvailableQuizWithQuestions(int min, int max, int bankSize)
+    private Quiz AvailableQuizWithQuestions(int min, int max, int bankSize)
     {
         var bank = Enumerable.Range(1, bankSize)
             .Select(i => Question(i, "D", correctIds: [i * 10], wrongIds: [i * 10 + 1]))
             .ToList();
+        _questions.Setup(r => r.GetQuestionsByQuizId(1)).ReturnsAsync(bank);
         return new Quiz
         {
             Id = 1, Title = "Quiz", Slug = "q", IsAvailable = true,
-            MinQuestions = min, MaxQuestions = max, Questions = bank
+            MinQuestions = min, MaxQuestions = max
         };
     }
 
@@ -196,8 +209,9 @@ public class QuizServiceTests
         question.Answers.First().Text = "A server";
         question.Answers.First().TextPt = "Um servidor";
         question.Answers.Last().Text = "A bucket"; // no TextPt
-        var quiz = new Quiz { Id = 1, Title = "Quiz", Slug = "q", IsAvailable = true, Questions = [question] };
+        var quiz = new Quiz { Id = 1, Title = "Quiz", Slug = "q", IsAvailable = true };
         _quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(quiz);
+        _questions.Setup(r => r.GetQuestionsByQuizId(1)).ReturnsAsync([question]);
 
         var result = await CreateService().StartQuiz(1, "u@e.com", null, Language.PtBr);
 

@@ -8,7 +8,8 @@ public class QuestionRepository(ApplicationDbContext context) : IQuestionReposit
     public async Task<List<Question>> GetQuestionsByIds(List<int> ids)
     {
         return await context.Question.Where(q => ids.Contains(q.Id))
-            .Include(q => q.Answers)
+            // The result page lists Answers in the order they arrive here.
+            .Include(q => q.Answers.OrderBy(a => a.Id))
             .ToListAsync();
     }
 
