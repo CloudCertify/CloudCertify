@@ -25,6 +25,8 @@ and require CORS-with-credentials plus CSRF handling.
   redirects to the SPA with the JWT in the **URL fragment**
   (`/auth/callback#token=...`). Fragments never reach server logs or Referer
   headers. The SPA stores it in localStorage and sends `Authorization: Bearer`.
+- A cancelled, invalid or failed callback redirects to the same SPA route
+  without a token, and the SPA shows its failure screen.
 - Auth is optional everywhere except `/me/*`: a bearer token overrides any
   body-supplied email; without a token, the email-only flow is unchanged.
 

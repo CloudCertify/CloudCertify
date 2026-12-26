@@ -18,7 +18,8 @@ public class AuthController(
     OAuthStateStore stateStore,
     SocialLoginService loginService,
     UserTokenIssuer tokenIssuer,
-    IOptions<AuthSettings> settings) : ControllerBase
+    IOptions<AuthSettings> settings,
+    ILogger<AuthController> logger) : ControllerBase
 {
     private readonly AuthSettings _settings = settings.Value;
 
@@ -39,17 +40,30 @@ public class AuthController(
     /// <summary>
     /// Provider redirect target: validates state, exchanges the code, logs the User in
     /// (upsert + auto-link + Claiming), and redirects to the SPA with `#token=...`.
+    /// A cancelled, invalid or failed login redirects there without a token instead, which
+    /// is what makes the SPA show its failure screen.
     /// </summary>
     [HttpGet("{provider}/callback")]
-    public async Task<ActionResult> Callback(string provider, [FromQuery] string code, [FromQuery] string state)
+    public async Task<ActionResult> Callback(string provider, [FromQuery] string? code, [FromQuery] string? state)
     {
         var client = ResolveClient(provider);
         if (client == null) return NotFound($"Unknown provider '{provider}'; expected google or github");
 
-        var entry = stateStore.Consume(state);
-        if (entry == null) return BadRequest("Invalid or expired OAuth state; restart the login flow");
+        // A provider sends the visitor back without a code when they cancel at its consent screen.
+        var entry = state == null ? null : stateStore.Consume(state);
+        if (code == null || entry == null) return Redirect(SpaCallbackBaseUrl);
 
-        var profile = await client.FetchProfile(code, RedirectUriFor(provider), entry.CodeVerifier);
+        OAuthUserProfile profile;
+        try
+        {
+            profile = await client.FetchProfile(code, RedirectUriFor(provider), entry.CodeVerifier);
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Fetching the {Kind} profile failed", client.Kind);
+            return Redirect(SpaCallbackBaseUrl);
+        }
+
         var user = await loginService.LoginWith(profile, client.Kind);
         return Redirect(SpaCallbackUrl(tokenIssuer.IssueFor(user), entry.ReturnTo));
     }
@@ -64,10 +78,11 @@ public class AuthController(
     private string RedirectUriFor(string provider) =>
         $"{_settings.PublicBaseUrl.TrimEnd('/')}/auth/{provider.ToLowerInvariant()}/callback";
 
+    private string SpaCallbackBaseUrl => $"{_settings.WebAppUrl.TrimEnd('/')}/auth/callback";
+
     private string SpaCallbackUrl(string jwt, string returnTo)
     {
-        var baseUrl = _settings.WebAppUrl.TrimEnd('/');
-        var query = QueryStringComposer.Compose($"{baseUrl}/auth/callback", new() { ["returnTo"] = returnTo });
+        var query = QueryStringComposer.Compose(SpaCallbackBaseUrl, new() { ["returnTo"] = returnTo });
         return $"{query}#token={jwt}";
     }
 }
