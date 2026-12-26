@@ -16,7 +16,9 @@ public class UserRepository(ApplicationDbContext context) : IUserRepository
     {
         return await context.User
             .Include(u => u.Providers)
-            .FirstOrDefaultAsync(u => u.Providers.Any(p => p.EmailVerified && p.Email == email));
+            // Accounts once split by case can now both match; the oldest one wins.
+            .OrderBy(u => u.Id)
+            .FirstOrDefaultAsync(u => u.Providers.Any(p => p.EmailVerified && p.Email.ToLower() == email));
     }
 
     public async Task<User?> GetById(int userId)

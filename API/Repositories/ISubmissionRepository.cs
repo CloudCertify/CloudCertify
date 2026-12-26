@@ -22,6 +22,7 @@ public interface ISubmissionRepository
     /// <summary>
     /// Claiming: attaches anonymous Submissions matching any of the emails to the User.
     /// Keeps the original Email for provenance; idempotent (skips already-owned rows). ADR 0003.
+    /// Expects normalized emails and ignores case in the stored ones, which may predate that rule.
     /// </summary>
     Task<int> ClaimAnonymousSubmissions(int userId, IReadOnlyCollection<string> emails);
 

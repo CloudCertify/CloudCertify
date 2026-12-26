@@ -46,3 +46,5 @@ and require CORS-with-credentials plus CSRF handling.
 - Claiming matches any of the User's provider-verified emails, runs on every
   login, is idempotent, and keeps the Submission's original email for
   provenance.
+- Emails are trimmed and lower-cased on the way in. Older rows are not
+  rewritten, so Claiming and auto-link ignore case in the stored email.

@@ -97,7 +97,8 @@ public class QuizServiceTests
         };
         _quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(quiz);
 
-        var result = await CreateService().StartQuiz(1, "user@example.com", null);
+        // Phone keyboards capitalise the first letter; the email is converted, never rejected.
+        var result = await CreateService().StartQuiz(1, " User@Example.com ", null);
 
         Assert.NotNull(result);
         _submissions.Verify(r => r.Create(It.Is<Submission>(s =>
