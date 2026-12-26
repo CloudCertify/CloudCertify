@@ -73,7 +73,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.StartDrill(1, 2, "u@e.com", null));
+        await Refusal.Of(409, () => service.StartDrill(1, 2, "u@e.com", null));
     }
 
     /// <summary>A Question in this Domain, ids derived from the Question id so they never collide.</summary>
@@ -234,7 +234,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, new List<int> { 2 }));
+        await Refusal.Of(409, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 2 }));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -252,7 +252,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 99, [1]));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 99, [1]));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -264,7 +264,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -276,7 +276,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
+        await Refusal.Of(409, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -310,7 +310,7 @@ public class DrillServiceTests
         _submissions.Setup(r => r.GetById(5))
             .ReturnsAsync(new Submission { Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService().FinishDrill(1, 2, 5));
+        await Refusal.Of(404, () => CreateService().FinishDrill(1, 2, 5));
         _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
@@ -325,7 +325,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.FinishDrill(1, 2, 5));
+        await Refusal.Of(400, () => service.FinishDrill(1, 2, 5));
         _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
@@ -408,7 +408,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, [1]));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, [1]));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 }

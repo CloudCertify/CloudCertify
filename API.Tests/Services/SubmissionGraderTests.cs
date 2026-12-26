@@ -176,8 +176,7 @@ public class SubmissionGraderTests
         var submission = new Submission { Id = 5, QuizId = 1, DrillId = actualDrillId, Mode = Mode.Exam };
         var quiz = new Quiz { Id = quizId, Slug = "XYZ-C99" };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(submission, quiz, Mode.Exam, addressedDrillId));
+        await Refusal.Of(400, () => CreateGrader().Finish(submission, quiz, Mode.Exam, addressedDrillId));
 
         AssertNotGraded();
     }
@@ -188,8 +187,7 @@ public class SubmissionGraderTests
         // A Practice attempt must not fall through to the Scaled Score (ADR 0010).
         var submission = new Submission { Id = 5, QuizId = 1, Mode = Mode.Practice };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(submission, Uncataloged, Mode.Exam));
+        await Refusal.Of(400, () => CreateGrader().Finish(submission, Uncataloged, Mode.Exam));
 
         AssertNotGraded();
     }
@@ -199,8 +197,7 @@ public class SubmissionGraderTests
     {
         var finished = new Submission { Id = 5, QuizId = 1, Mode = Mode.Exam, Finished = true, Score = 88 };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(finished, Uncataloged, Mode.Exam));
+        await Refusal.Of(409, () => CreateGrader().Finish(finished, Uncataloged, Mode.Exam));
 
         Assert.Equal(88, finished.Score);
         AssertNotGraded();

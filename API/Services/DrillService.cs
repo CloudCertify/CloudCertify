@@ -66,7 +66,7 @@ public class DrillService
 
         if (!drill.IsAvailable)
         {
-            throw new InvalidOperationException("Drill is not available");
+            throw new AttemptRefusedException(StatusCodes.Status409Conflict, $"Drill {drillId} is not available");
         }
 
         // The Drill's scope: its Domain's Questions, or the whole parent Quiz when Domain is
@@ -147,7 +147,7 @@ public class DrillService
 
         if (submission == null)
         {
-            throw new InvalidOperationException($"Submission {submissionId} not found");
+            throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
         }
 
         SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId);
@@ -157,7 +157,7 @@ public class DrillService
 
         if (submission.RecordedAnswers.Any(r => r.QuestionId == questionId))
         {
-            throw new InvalidOperationException(
+            throw new AttemptRefusedException(StatusCodes.Status409Conflict,
                 $"Question {questionId} is already checked on submission {submissionId}; a Recorded Answer is immutable");
         }
 
@@ -199,9 +199,9 @@ public class DrillService
     public async Task<SubmitQuizResponseDto> FinishDrill(int quizId, int drillId, int submissionId)
     {
         var quiz = await _quizRepository.GetQuizById(quizId)
-            ?? throw new InvalidOperationException($"Quiz {quizId} not found");
+            ?? throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Quiz {quizId} not found");
         var submission = await _submissionRepository.GetById(submissionId)
-            ?? throw new InvalidOperationException($"Submission {submissionId} not found");
+            ?? throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
 
         return await _submissionGrader.Finish(submission, quiz, Mode.Practice, drillId);
     }

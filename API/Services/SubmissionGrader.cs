@@ -134,9 +134,8 @@ public class SubmissionGrader
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Submission {submission.Id} belongs to quiz {submission.QuizId}/drill {Describe(submission.DrillId)}, " +
-            $"but was addressed to quiz {expectedQuizId}/drill {Describe(expectedDrillId)}");
+        throw new AttemptRefusedException(StatusCodes.Status400BadRequest,
+            $"Submission {submission.Id} was not started on quiz {expectedQuizId}/drill {Describe(expectedDrillId)}");
     }
 
     /// <summary>
@@ -151,7 +150,7 @@ public class SubmissionGrader
             return;
         }
 
-        throw new InvalidOperationException(
+        throw new AttemptRefusedException(StatusCodes.Status400BadRequest,
             $"Submission {submission.Id} is a {submission.Mode} attempt, but was addressed to the {expected} path");
     }
 
@@ -163,8 +162,8 @@ public class SubmissionGrader
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Submission {submission.Id} is already finished (Score {submission.Score}); cannot resubmit");
+        throw new AttemptRefusedException(StatusCodes.Status409Conflict,
+            $"Submission {submission.Id} is already finished");
     }
 
     /// <summary>
@@ -179,9 +178,8 @@ public class SubmissionGrader
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Question {questionId} was not served to submission {submission.Id}; " +
-            $"served questions are [{string.Join(", ", submission.ServedQuestionIds)}]");
+        throw new AttemptRefusedException(StatusCodes.Status400BadRequest,
+            $"Question {questionId} was not served to submission {submission.Id}");
     }
 
     private static string Describe(int? drillId) => drillId?.ToString() ?? "none";

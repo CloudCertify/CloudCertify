@@ -3,7 +3,6 @@ using API.Model.Request;
 using API.Model.Response;
 using API.Services;
 using API.Services.Auth;
-using API.Services.Drills;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -52,18 +51,7 @@ public class DrillController : ControllerBase
 
         var language = LanguageResolver.Resolve(Request.Headers.AcceptLanguage);
         Response.Headers.Vary = "Accept-Language"; // cache-safe: response body varies by language (ADR 0004)
-
-        DrillDetailDto? drillDetail;
-        try
-        {
-            drillDetail = await _drillService.StartDrill(quizId, drillId, request.Email, userId, language);
-        }
-        catch (MistakesNotStartableException exception)
-        {
-            return exception.Gate == MistakesGate.SignInRequired
-                ? Unauthorized(exception.Message)
-                : Conflict(exception.Message);
-        }
+        var drillDetail = await _drillService.StartDrill(quizId, drillId, request.Email, userId, language);
 
         if (drillDetail == null)
         {

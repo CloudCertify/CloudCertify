@@ -88,7 +88,7 @@ public class QuizService
 
          if (!quiz.IsAvailable)
          {
-             throw new InvalidOperationException("Quiz is not available");
+             throw new AttemptRefusedException(StatusCodes.Status409Conflict, $"Quiz {quizId} is not available");
          }
 
           var pool = quiz.Questions?.ToList() ?? new List<Question>();
@@ -179,7 +179,7 @@ public class QuizService
 
          if (submission == null)
          {
-             throw new InvalidOperationException($"Submission {submissionId} not found");
+             throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
          }
 
          SubmissionGrader.EnsureBelongsTo(submission, quizId, expectedDrillId: null);
@@ -218,13 +218,13 @@ public class QuizService
          var quiz = await _quizRepository.GetQuizById(quizId);
          if (quiz == null)
          {
-             throw new InvalidOperationException($"Quiz {quizId} not found");
+             throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Quiz {quizId} not found");
          }
 
          var submission = await _submissionRepository.GetById(submissionId);
          if (submission == null)
          {
-             throw new InvalidOperationException($"Submission {submissionId} not found");
+             throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
          }
 
          // Guards (ownership, Mode, finished) and grading live in the shared grader so the Exam and

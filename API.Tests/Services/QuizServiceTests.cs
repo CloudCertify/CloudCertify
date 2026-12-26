@@ -81,7 +81,7 @@ public class QuizServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.StartQuiz(1, "user@example.com", null));
+        await Refusal.Of(409, () => service.StartQuiz(1, "user@example.com", null));
         _submissions.Verify(r => r.Create(It.IsAny<Submission>()), Times.Never);
     }
 
@@ -118,7 +118,7 @@ public class QuizServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.AnswerQuestion(1, 5, 100, [7]));
+        await Refusal.Of(400, () => service.AnswerQuestion(1, 5, 100, [7]));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -239,7 +239,7 @@ public class QuizServiceTests
         });
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.AnswerQuestion(1, 5, 999, [7]));
+        await Refusal.Of(400, () => service.AnswerQuestion(1, 5, 999, [7]));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -252,7 +252,7 @@ public class QuizServiceTests
         });
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.AnswerQuestion(1, 5, 100, [7]));
+        await Refusal.Of(409, () => service.AnswerQuestion(1, 5, 100, [7]));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -262,7 +262,7 @@ public class QuizServiceTests
         _submissions.Setup(r => r.GetById(5)).ReturnsAsync((Submission?)null);
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.AnswerQuestion(1, 5, 100, [7]));
+        await Refusal.Of(404, () => service.AnswerQuestion(1, 5, 100, [7]));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -274,7 +274,7 @@ public class QuizServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SubmitQuiz(1, 5));
+        await Refusal.Of(404, () => service.SubmitQuiz(1, 5));
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public class QuizServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.SubmitQuiz(1, 5));
+        await Refusal.Of(404, () => service.SubmitQuiz(1, 5));
     }
 
     [Fact]

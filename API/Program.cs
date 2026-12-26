@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using API;
+using API.Controllers;
 using API.External;
 using API.External.OAuth;
 using API.Repositories;
@@ -88,6 +89,10 @@ builder.Services.AddControllers()
             new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));
     });
 
+// Refused attempt requests answer with their own 4xx; every other exception is logged and is a 500.
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<AttemptRefusedHandler>();
+
 // Social login (ADR 0003): API-owned OAuth, self-issued 30-day HS256 JWT.
 builder.Services.Configure<AuthSettings>(builder.Configuration.GetSection("Auth"));
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -151,6 +156,7 @@ if (app.Environment.IsDevelopment())
     });
 }
     
+app.UseExceptionHandler();
 app.UseHttpsRedirection();
 app.UseCors();
 app.UseAuthentication();
