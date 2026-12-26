@@ -141,7 +141,7 @@ public class DrillService
     /// a Question that was never served, and one already Checked. Practice only (ADR 0002,
     /// ADR 0010): an Exam attempt never reveals per-Question correctness.
     /// </summary>
-    public async Task<CheckAnswerResponseDto> CheckAnswer(int quizId, int drillId, int submissionId, int questionId, List<int> answerIds)
+    public async Task<CheckAnswerResponseDto> CheckAnswer(int quizId, int drillId, int submissionId, int questionId, List<int> answerIds, int? callerUserId)
     {
         var submission = await _submissionRepository.GetById(submissionId);
 
@@ -150,7 +150,7 @@ public class DrillService
             throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
         }
 
-        SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId);
+        SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId, callerUserId);
         SubmissionGrader.EnsureMode(submission, Mode.Practice);
         SubmissionGrader.EnsureNotFinished(submission);
         SubmissionGrader.EnsureServed(submission, questionId);
@@ -196,14 +196,14 @@ public class DrillService
     /// Questions count as wrong (ADR 0001, ADR 0007) and the Submission is marked Finished. The
     /// guards and grading stay in the shared grader so Exam and Practice cannot diverge (issue #12).
     /// </summary>
-    public async Task<SubmitQuizResponseDto> FinishDrill(int quizId, int drillId, int submissionId)
+    public async Task<SubmitQuizResponseDto> FinishDrill(int quizId, int drillId, int submissionId, int? callerUserId)
     {
         var quiz = await _quizRepository.GetQuizById(quizId)
             ?? throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Quiz {quizId} not found");
         var submission = await _submissionRepository.GetById(submissionId)
             ?? throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
 
-        return await _submissionGrader.Finish(submission, quiz, Mode.Practice, drillId);
+        return await _submissionGrader.Finish(submission, quiz, Mode.Practice, callerUserId, drillId);
     }
 
     /// <summary>

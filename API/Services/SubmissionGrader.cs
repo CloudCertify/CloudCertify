@@ -28,10 +28,10 @@ public class SubmissionGrader
     /// (ADR 0007), stores the Score and marks it finished. <paramref name="mode"/> is the path the
     /// Submission arrived on; <paramref name="drillId"/> is null for an Exam.
     /// </summary>
-    /// <example><c>await grader.Finish(submission, quiz, Mode.Practice, drillId: 2);</c></example>
-    public async Task<SubmitQuizResponseDto> Finish(Submission submission, Quiz quiz, Mode mode, int? drillId = null)
+    /// <example><c>await grader.Finish(submission, quiz, Mode.Practice, callerUserId: 42, drillId: 2);</c></example>
+    public async Task<SubmitQuizResponseDto> Finish(Submission submission, Quiz quiz, Mode mode, int? callerUserId, int? drillId = null)
     {
-        EnsureBelongsTo(submission, quiz.Id, drillId);
+        EnsureBelongsTo(submission, quiz.Id, drillId, callerUserId);
         EnsureMode(submission, mode);
         EnsureNotFinished(submission);
 
@@ -123,12 +123,25 @@ public class SubmissionGrader
     }
 
     /// <summary>
-    /// Rejects a Submission addressed to the wrong quiz/drill, so a Submission id from one
-    /// attempt cannot be replayed against another (issue #12). Shared by the full-quiz finish,
-    /// the drill finish, and drill Check so the ownership rule has one definition.
+    /// Rejects a caller who is not the Submission's User, then a Submission addressed to the wrong
+    /// quiz/drill, so a Submission id from one attempt cannot be replayed against another (issue
+    /// #12). Shared by Answer, Check, Submit and Finish so the ownership rule has one definition.
     /// </summary>
-    public static void EnsureBelongsTo(Submission submission, int expectedQuizId, int? expectedDrillId)
+    /// <remarks>
+    /// Only an attempt started logged in is held to its User. One started anonymously stays
+    /// addressed by id even after Claiming, which also stamps UserId on attempts still running in
+    /// a tab that has no token; Email is what tells the two apart, since Claiming keeps it (ADR
+    /// 0003). 403 and never 401: the web app drops its session on a 401.
+    /// </remarks>
+    /// <example><c>SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId, callerUserId: 42);</c></example>
+    public static void EnsureBelongsTo(Submission submission, int expectedQuizId, int? expectedDrillId, int? callerUserId)
     {
+        if (submission.UserId != null && submission.Email == null && submission.UserId != callerUserId)
+        {
+            throw new AttemptRefusedException(StatusCodes.Status403Forbidden,
+                $"Submission {submission.Id} belongs to a User; expected that User's token");
+        }
+
         if (submission.QuizId == expectedQuizId && submission.DrillId == expectedDrillId)
         {
             return;

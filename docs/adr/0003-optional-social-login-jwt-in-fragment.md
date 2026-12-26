@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-07-03
+- Amended: 2026-12-26 (an attempt started logged in answers only to its User;
+  see Amendment below)
 
 ## Context
 
@@ -44,3 +46,19 @@ and require CORS-with-credentials plus CSRF handling.
 - Claiming matches any of the User's provider-verified emails, runs on every
   login, is idempotent, and keeps the Submission's original email for
   provenance.
+
+## Amendment (2026-12-26): an attempt started logged in needs its User's token
+
+Auth stays optional for starting an attempt. Continuing one now depends on how
+it was started:
+
+- Started logged in: Answer, Check, Submit and Finish require the token of the
+  Submission's User. Anyone else, no token included, gets 403.
+- Started anonymously: addressed by Submission id, no token needed. That stays
+  true after Claiming, which also reaches attempts still running in a tab that
+  has no token. The kept email is what identifies these.
+
+The refusal is 403 and never 401, because the web app drops its session on a
+401. A token that expires mid-attempt is no longer sent, so the attempt answers
+403 until the User logs in again. Nothing recorded is lost, and the attempt
+continues from where it was in the same tab.

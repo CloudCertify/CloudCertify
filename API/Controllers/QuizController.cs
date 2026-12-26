@@ -78,7 +78,8 @@ public class QuizController: ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<ActionResult> AnswerQuestion(int quizId, [FromBody] AnswerQuestionRequestDto request)
     {
-        await _quizService.AnswerQuestion(quizId, request.SubmissionId, request.QuestionId, request.AnswerIds, request.Confidence);
+        await _quizService.AnswerQuestion(quizId, request.SubmissionId, request.QuestionId, request.AnswerIds,
+            AuthenticatedUserReader.UserIdOf(User), request.Confidence);
 
         return NoContent();
     }
@@ -91,7 +92,7 @@ public class QuizController: ControllerBase
     [HttpPost("{quizId}/submit")]
     public async Task<ActionResult<SubmitQuizResponseDto>> SubmitQuiz(int quizId, [FromBody] SubmitQuizRequestDto request)
     {
-        var result = await _quizService.SubmitQuiz(quizId, request.SubmissionId);
+        var result = await _quizService.SubmitQuiz(quizId, request.SubmissionId, AuthenticatedUserReader.UserIdOf(User));
         
         return Ok(result);
     }

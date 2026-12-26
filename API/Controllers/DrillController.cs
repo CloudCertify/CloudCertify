@@ -69,7 +69,8 @@ public class DrillController : ControllerBase
     [HttpPost("{drillId}/check")]
     public async Task<ActionResult<CheckAnswerResponseDto>> CheckAnswer(int quizId, int drillId, [FromBody] CheckAnswerRequestDto request)
     {
-        var result = await _drillService.CheckAnswer(quizId, drillId, request.SubmissionId, request.QuestionId, request.AnswerIds);
+        var result = await _drillService.CheckAnswer(quizId, drillId, request.SubmissionId, request.QuestionId, request.AnswerIds,
+            AuthenticatedUserReader.UserIdOf(User));
         return Ok(result);
     }
 
@@ -80,7 +81,7 @@ public class DrillController : ControllerBase
     [HttpPost("{drillId}/finish")]
     public async Task<ActionResult<SubmitQuizResponseDto>> FinishDrill(int quizId, int drillId, [FromBody] FinishDrillRequestDto request)
     {
-        var result = await _drillService.FinishDrill(quizId, drillId, request.SubmissionId);
+        var result = await _drillService.FinishDrill(quizId, drillId, request.SubmissionId, AuthenticatedUserReader.UserIdOf(User));
         return Ok(result);
     }
 }

@@ -118,7 +118,7 @@ public class QuizServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(400, () => service.AnswerQuestion(1, 5, 100, [7]));
+        await Refusal.Of(400, () => service.AnswerQuestion(1, 5, 100, [7], null));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -219,8 +219,8 @@ public class QuizServiceTests
         });
         var service = CreateService();
 
-        await service.AnswerQuestion(1, 5, 100, [8], Confidence.Guess);
-        await service.AnswerQuestion(1, 5, 100, [7]);
+        await service.AnswerQuestion(1, 5, 100, [8], null, Confidence.Guess);
+        await service.AnswerQuestion(1, 5, 100, [7], null);
 
         _submissions.Verify(r => r.SaveAnswer(It.Is<RecordedAnswer>(a =>
             a.SubmissionId == 5 && a.QuestionId == 100 && a.SelectedAnswerIds.SequenceEqual(new[] { 8 }) &&
@@ -239,7 +239,7 @@ public class QuizServiceTests
         });
         var service = CreateService();
 
-        await Refusal.Of(400, () => service.AnswerQuestion(1, 5, 999, [7]));
+        await Refusal.Of(400, () => service.AnswerQuestion(1, 5, 999, [7], null));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -252,7 +252,7 @@ public class QuizServiceTests
         });
         var service = CreateService();
 
-        await Refusal.Of(409, () => service.AnswerQuestion(1, 5, 100, [7]));
+        await Refusal.Of(409, () => service.AnswerQuestion(1, 5, 100, [7], null));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -262,7 +262,7 @@ public class QuizServiceTests
         _submissions.Setup(r => r.GetById(5)).ReturnsAsync((Submission?)null);
         var service = CreateService();
 
-        await Refusal.Of(404, () => service.AnswerQuestion(1, 5, 100, [7]));
+        await Refusal.Of(404, () => service.AnswerQuestion(1, 5, 100, [7], null));
         _submissions.Verify(r => r.SaveAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -274,7 +274,7 @@ public class QuizServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(404, () => service.SubmitQuiz(1, 5));
+        await Refusal.Of(404, () => service.SubmitQuiz(1, 5, null));
     }
 
     [Fact]
@@ -285,7 +285,7 @@ public class QuizServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(404, () => service.SubmitQuiz(1, 5));
+        await Refusal.Of(404, () => service.SubmitQuiz(1, 5, null));
     }
 
     [Fact]
@@ -310,7 +310,7 @@ public class QuizServiceTests
         _quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(new Quiz { Id = 1, Slug = "SAA-C03" });
         _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>())).ReturnsAsync(served);
 
-        var response = await CreateService().SubmitQuiz(1, 5);
+        var response = await CreateService().SubmitQuiz(1, 5, null);
 
         Assert.Equal((712, false, 720), (response.ScaledScore, response.Passed, response.PassingScore));
         Assert.Equal(4, response.DomainBreakdown.Count);

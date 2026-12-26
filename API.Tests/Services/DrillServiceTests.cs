@@ -190,7 +190,7 @@ public class DrillServiceTests
         _questions.Setup(r => r.GetQuestionsByIds(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 10 }))))
             .ReturnsAsync(new List<Question> { question });
 
-        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 });
+        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null);
 
         Assert.True(result.IsCorrect);
         Assert.Equal(new[] { 1 }, result.CorrectAnswerIds);
@@ -214,7 +214,7 @@ public class DrillServiceTests
         _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>()))
             .ReturnsAsync(new List<Question> { question });
 
-        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 }); // only one of two correct
+        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null); // only one of two correct
 
         Assert.False(result.IsCorrect);
         Assert.Equal(new[] { 1, 2 }, result.CorrectAnswerIds);
@@ -234,7 +234,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(409, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 2 }));
+        await Refusal.Of(409, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 2 }, null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -252,7 +252,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 99, [1]));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 99, [1], null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -264,7 +264,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -276,7 +276,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(409, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
+        await Refusal.Of(409, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -294,7 +294,7 @@ public class DrillServiceTests
         _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>()))
             .ReturnsAsync([Question(10, "Design Secure Architectures", correctIds: [1], wrongIds: [2])]);
 
-        var response = await CreateService().FinishDrill(1, 2, 5);
+        var response = await CreateService().FinishDrill(1, 2, 5, null);
 
         Assert.Equal(100, response.ScaledScore);
         Assert.Equal(70, response.PassingScore);
@@ -310,7 +310,7 @@ public class DrillServiceTests
         _submissions.Setup(r => r.GetById(5))
             .ReturnsAsync(new Submission { Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice });
 
-        await Refusal.Of(404, () => CreateService().FinishDrill(1, 2, 5));
+        await Refusal.Of(404, () => CreateService().FinishDrill(1, 2, 5, null));
         _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
@@ -325,7 +325,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(400, () => service.FinishDrill(1, 2, 5));
+        await Refusal.Of(400, () => service.FinishDrill(1, 2, 5, null));
         _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
@@ -408,7 +408,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, [1]));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, [1], null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 }
