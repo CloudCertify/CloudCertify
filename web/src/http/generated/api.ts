@@ -6,20 +6,16 @@
  * OpenAPI spec version: v1
  */
 import {
-  useMutation,
   useQuery
 } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
-  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
-  UseMutationOptions,
-  UseMutationResult,
   UseQueryOptions,
   UseQueryResult
 } from '@tanstack/react-query';
@@ -36,7 +32,6 @@ import type {
   GetAuthProviderLoginParams,
   MeDto,
   MySubmissionDto,
-  ProblemDetails,
   ProgressDto,
   QuizDetailDto,
   QuizDto,
@@ -85,85 +80,6 @@ export const getAuthProviderLogin = (
 
 
 
-
-export const getGetAuthProviderLoginQueryKey = (provider: string,
-    params?: GetAuthProviderLoginParams,) => {
-    const queryKey = [
-    `/auth/${provider}/login`, ...(params ? [params] : [])
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAuthProviderLogin>>, ErrorType<unknown>>;
-    }
-
-
-export const getGetAuthProviderLoginQueryOptions = <TData = Awaited<ReturnType<typeof getAuthProviderLogin>>, TError = ErrorType<unknown>>(provider: string,
-    params?: GetAuthProviderLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderLogin>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetAuthProviderLoginQueryKey(provider,params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthProviderLogin>>> = ({ signal }) => getAuthProviderLogin(provider,params, requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: provider !== null && provider !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderLogin>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderLogin>>, TError> }
-}
-
-export type GetAuthProviderLoginQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthProviderLogin>>>
-export type GetAuthProviderLoginQueryError = ErrorType<unknown>
-
-
-export function useGetAuthProviderLogin<TData = Awaited<ReturnType<typeof getAuthProviderLogin>>, TError = ErrorType<unknown>>(
- provider: string,
-    params: undefined |  GetAuthProviderLoginParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderLogin>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAuthProviderLogin>>,
-          TError,
-          Awaited<ReturnType<typeof getAuthProviderLogin>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderLogin>>, TError> }
-export function useGetAuthProviderLogin<TData = Awaited<ReturnType<typeof getAuthProviderLogin>>, TError = ErrorType<unknown>>(
- provider: string,
-    params?: GetAuthProviderLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderLogin>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAuthProviderLogin>>,
-          TError,
-          Awaited<ReturnType<typeof getAuthProviderLogin>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderLogin>>, TError> }
-export function useGetAuthProviderLogin<TData = Awaited<ReturnType<typeof getAuthProviderLogin>>, TError = ErrorType<unknown>>(
- provider: string,
-    params?: GetAuthProviderLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderLogin>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderLogin>>, TError> }
-export function useGetAuthProviderLogin<TData = Awaited<ReturnType<typeof getAuthProviderLogin>>, TError = ErrorType<unknown>>(
- provider: string,
-    params?: GetAuthProviderLoginParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderLogin>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderLogin>>, TError> } {
-
-  const queryOptions = getGetAuthProviderLoginQueryOptions(provider,params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderLogin>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
 export const getAuthProviderCallback = (
     provider: string,
     params?: GetAuthProviderCallbackParams,
@@ -177,85 +93,6 @@ export const getAuthProviderCallback = (
     },
       options);
     }
-
-
-
-
-export const getGetAuthProviderCallbackQueryKey = (provider: string,
-    params?: GetAuthProviderCallbackParams,) => {
-    const queryKey = [
-    `/auth/${provider}/callback`, ...(params ? [params] : [])
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getAuthProviderCallback>>, ErrorType<unknown>>;
-    }
-
-
-export const getGetAuthProviderCallbackQueryOptions = <TData = Awaited<ReturnType<typeof getAuthProviderCallback>>, TError = ErrorType<unknown>>(provider: string,
-    params?: GetAuthProviderCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderCallback>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetAuthProviderCallbackQueryKey(provider,params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAuthProviderCallback>>> = ({ signal }) => getAuthProviderCallback(provider,params, requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: provider !== null && provider !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderCallback>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderCallback>>, TError> }
-}
-
-export type GetAuthProviderCallbackQueryResult = NonNullable<Awaited<ReturnType<typeof getAuthProviderCallback>>>
-export type GetAuthProviderCallbackQueryError = ErrorType<unknown>
-
-
-export function useGetAuthProviderCallback<TData = Awaited<ReturnType<typeof getAuthProviderCallback>>, TError = ErrorType<unknown>>(
- provider: string,
-    params: undefined |  GetAuthProviderCallbackParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderCallback>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAuthProviderCallback>>,
-          TError,
-          Awaited<ReturnType<typeof getAuthProviderCallback>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderCallback>>, TError> }
-export function useGetAuthProviderCallback<TData = Awaited<ReturnType<typeof getAuthProviderCallback>>, TError = ErrorType<unknown>>(
- provider: string,
-    params?: GetAuthProviderCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderCallback>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getAuthProviderCallback>>,
-          TError,
-          Awaited<ReturnType<typeof getAuthProviderCallback>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderCallback>>, TError> }
-export function useGetAuthProviderCallback<TData = Awaited<ReturnType<typeof getAuthProviderCallback>>, TError = ErrorType<unknown>>(
- provider: string,
-    params?: GetAuthProviderCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderCallback>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderCallback>>, TError> }
-export function useGetAuthProviderCallback<TData = Awaited<ReturnType<typeof getAuthProviderCallback>>, TError = ErrorType<unknown>>(
- provider: string,
-    params?: GetAuthProviderCallbackParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAuthProviderCallback>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderCallback>>, TError> } {
-
-  const queryOptions = getGetAuthProviderCallbackQueryOptions(provider,params,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getAuthProviderCallback>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
 
 
 
@@ -357,79 +194,6 @@ export const getMeSubmissions = (
     },
       options);
     }
-
-
-
-
-export const getGetMeSubmissionsQueryKey = () => {
-    const queryKey = [
-    `/me/submissions`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getMeSubmissions>>, ErrorType<unknown>>;
-    }
-
-
-export const getGetMeSubmissionsQueryOptions = <TData = Awaited<ReturnType<typeof getMeSubmissions>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetMeSubmissionsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getMeSubmissions>>> = ({ signal }) => getMeSubmissions(requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getMeSubmissions>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeSubmissions>>, TError> }
-}
-
-export type GetMeSubmissionsQueryResult = NonNullable<Awaited<ReturnType<typeof getMeSubmissions>>>
-export type GetMeSubmissionsQueryError = ErrorType<unknown>
-
-
-export function useGetMeSubmissions<TData = Awaited<ReturnType<typeof getMeSubmissions>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeSubmissions>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getMeSubmissions>>,
-          TError,
-          Awaited<ReturnType<typeof getMeSubmissions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeSubmissions>>, TError> }
-export function useGetMeSubmissions<TData = Awaited<ReturnType<typeof getMeSubmissions>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeSubmissions>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getMeSubmissions>>,
-          TError,
-          Awaited<ReturnType<typeof getMeSubmissions>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeSubmissions>>, TError> }
-export function useGetMeSubmissions<TData = Awaited<ReturnType<typeof getMeSubmissions>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeSubmissions>>, TError> }
-export function useGetMeSubmissions<TData = Awaited<ReturnType<typeof getMeSubmissions>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMeSubmissions>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeSubmissions>>, TError> } {
-
-  const queryOptions = getGetMeSubmissionsQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getMeSubmissions>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
 
 
 
@@ -621,79 +385,6 @@ export const getQuiz = (
 
 
 
-
-export const getGetQuizQueryKey = () => {
-    const queryKey = [
-    `/quiz`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getQuiz>>, ErrorType<unknown>>;
-    }
-
-
-export const getGetQuizQueryOptions = <TData = Awaited<ReturnType<typeof getQuiz>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuiz>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetQuizQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuiz>>> = ({ signal }) => getQuiz(requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getQuiz>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuiz>>, TError> }
-}
-
-export type GetQuizQueryResult = NonNullable<Awaited<ReturnType<typeof getQuiz>>>
-export type GetQuizQueryError = ErrorType<unknown>
-
-
-export function useGetQuiz<TData = Awaited<ReturnType<typeof getQuiz>>, TError = ErrorType<unknown>>(
-  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuiz>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuiz>>,
-          TError,
-          Awaited<ReturnType<typeof getQuiz>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuiz>>, TError> }
-export function useGetQuiz<TData = Awaited<ReturnType<typeof getQuiz>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuiz>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuiz>>,
-          TError,
-          Awaited<ReturnType<typeof getQuiz>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuiz>>, TError> }
-export function useGetQuiz<TData = Awaited<ReturnType<typeof getQuiz>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuiz>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuiz>>, TError> }
-export function useGetQuiz<TData = Awaited<ReturnType<typeof getQuiz>>, TError = ErrorType<unknown>>(
-  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuiz>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuiz>>, TError> } {
-
-  const queryOptions = getGetQuizQueryOptions(options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuiz>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
-
-
-
 export const getQuizQuizId = (
     quizId: number,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
@@ -705,79 +396,6 @@ export const getQuizQuizId = (
     },
       options);
     }
-
-
-
-
-export const getGetQuizQuizIdQueryKey = (quizId: number,) => {
-    const queryKey = [
-    `/quiz/${quizId}`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getQuizQuizId>>, ErrorType<unknown>>;
-    }
-
-
-export const getGetQuizQuizIdQueryOptions = <TData = Awaited<ReturnType<typeof getQuizQuizId>>, TError = ErrorType<unknown>>(quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizId>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetQuizQuizIdQueryKey(quizId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuizQuizId>>> = ({ signal }) => getQuizQuizId(quizId, requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: quizId !== null && quizId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizId>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizId>>, TError> }
-}
-
-export type GetQuizQuizIdQueryResult = NonNullable<Awaited<ReturnType<typeof getQuizQuizId>>>
-export type GetQuizQuizIdQueryError = ErrorType<unknown>
-
-
-export function useGetQuizQuizId<TData = Awaited<ReturnType<typeof getQuizQuizId>>, TError = ErrorType<unknown>>(
- quizId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizId>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuizQuizId>>,
-          TError,
-          Awaited<ReturnType<typeof getQuizQuizId>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizId>>, TError> }
-export function useGetQuizQuizId<TData = Awaited<ReturnType<typeof getQuizQuizId>>, TError = ErrorType<unknown>>(
- quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizId>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuizQuizId>>,
-          TError,
-          Awaited<ReturnType<typeof getQuizQuizId>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizId>>, TError> }
-export function useGetQuizQuizId<TData = Awaited<ReturnType<typeof getQuizQuizId>>, TError = ErrorType<unknown>>(
- quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizId>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizId>>, TError> }
-export function useGetQuizQuizId<TData = Awaited<ReturnType<typeof getQuizQuizId>>, TError = ErrorType<unknown>>(
- quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizId>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizId>>, TError> } {
-
-  const queryOptions = getGetQuizQuizIdQueryOptions(quizId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizId>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
 
 
 
@@ -798,52 +416,6 @@ export const postQuizQuizIdStart = (
 
 
 
-
-export const getPostQuizQuizIdStartMutationKey = () => ['postQuizQuizIdStart'] as const;
-
-export const getPostQuizQuizIdStartMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdStart>>, TError,PostQuizQuizIdStartMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdStart>>, TError,PostQuizQuizIdStartMutationVariables, TContext> => {
-
-const mutationKey = getPostQuizQuizIdStartMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postQuizQuizIdStart>>, PostQuizQuizIdStartMutationVariables> = (props) => {
-          const {quizId,data} = props ?? {};
-
-          return  postQuizQuizIdStart(quizId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostQuizQuizIdStartMutationResult = NonNullable<Awaited<ReturnType<typeof postQuizQuizIdStart>>>
-    export type PostQuizQuizIdStartMutationBody = BodyType<StartQuizRequestDto>
-    export type PostQuizQuizIdStartMutationError = ErrorType<unknown>
-    export type PostQuizQuizIdStartMutationVariables = {quizId: number;data: BodyType<StartQuizRequestDto>}
-
-    export const usePostQuizQuizIdStart = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdStart>>, TError,PostQuizQuizIdStartMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postQuizQuizIdStart>>,
-        TError,
-        PostQuizQuizIdStartMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostQuizQuizIdStartMutationOptions(options), queryClient);
-    }
-
 export const postQuizQuizIdAnswer = (
     quizId: number,
     answerQuestionRequestDto: BodyType<AnswerQuestionRequestDto>,
@@ -860,52 +432,6 @@ export const postQuizQuizIdAnswer = (
     }
 
 
-
-
-export const getPostQuizQuizIdAnswerMutationKey = () => ['postQuizQuizIdAnswer'] as const;
-
-export const getPostQuizQuizIdAnswerMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdAnswer>>, TError,PostQuizQuizIdAnswerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdAnswer>>, TError,PostQuizQuizIdAnswerMutationVariables, TContext> => {
-
-const mutationKey = getPostQuizQuizIdAnswerMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postQuizQuizIdAnswer>>, PostQuizQuizIdAnswerMutationVariables> = (props) => {
-          const {quizId,data} = props ?? {};
-
-          return  postQuizQuizIdAnswer(quizId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostQuizQuizIdAnswerMutationResult = NonNullable<Awaited<ReturnType<typeof postQuizQuizIdAnswer>>>
-    export type PostQuizQuizIdAnswerMutationBody = BodyType<AnswerQuestionRequestDto>
-    export type PostQuizQuizIdAnswerMutationError = ErrorType<unknown>
-    export type PostQuizQuizIdAnswerMutationVariables = {quizId: number;data: BodyType<AnswerQuestionRequestDto>}
-
-    export const usePostQuizQuizIdAnswer = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdAnswer>>, TError,PostQuizQuizIdAnswerMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postQuizQuizIdAnswer>>,
-        TError,
-        PostQuizQuizIdAnswerMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostQuizQuizIdAnswerMutationOptions(options), queryClient);
-    }
 
 export const postQuizQuizIdSubmit = (
     quizId: number,
@@ -924,52 +450,6 @@ export const postQuizQuizIdSubmit = (
 
 
 
-
-export const getPostQuizQuizIdSubmitMutationKey = () => ['postQuizQuizIdSubmit'] as const;
-
-export const getPostQuizQuizIdSubmitMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdSubmit>>, TError,PostQuizQuizIdSubmitMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdSubmit>>, TError,PostQuizQuizIdSubmitMutationVariables, TContext> => {
-
-const mutationKey = getPostQuizQuizIdSubmitMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postQuizQuizIdSubmit>>, PostQuizQuizIdSubmitMutationVariables> = (props) => {
-          const {quizId,data} = props ?? {};
-
-          return  postQuizQuizIdSubmit(quizId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostQuizQuizIdSubmitMutationResult = NonNullable<Awaited<ReturnType<typeof postQuizQuizIdSubmit>>>
-    export type PostQuizQuizIdSubmitMutationBody = BodyType<SubmitQuizRequestDto>
-    export type PostQuizQuizIdSubmitMutationError = ErrorType<unknown>
-    export type PostQuizQuizIdSubmitMutationVariables = {quizId: number;data: BodyType<SubmitQuizRequestDto>}
-
-    export const usePostQuizQuizIdSubmit = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdSubmit>>, TError,PostQuizQuizIdSubmitMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postQuizQuizIdSubmit>>,
-        TError,
-        PostQuizQuizIdSubmitMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostQuizQuizIdSubmitMutationOptions(options), queryClient);
-    }
-
 export const postReports = (
     createReportRequestDto: BodyType<CreateReportRequestDto>,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
@@ -986,52 +466,6 @@ export const postReports = (
 
 
 
-
-export const getPostReportsMutationKey = () => ['postReports'] as const;
-
-export const getPostReportsMutationOptions = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postReports>>, TError,PostReportsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postReports>>, TError,PostReportsMutationVariables, TContext> => {
-
-const mutationKey = getPostReportsMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postReports>>, PostReportsMutationVariables> = (props) => {
-          const {data} = props ?? {};
-
-          return  postReports(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostReportsMutationResult = NonNullable<Awaited<ReturnType<typeof postReports>>>
-    export type PostReportsMutationBody = BodyType<CreateReportRequestDto>
-    export type PostReportsMutationError = ErrorType<ProblemDetails>
-    export type PostReportsMutationVariables = {data: BodyType<CreateReportRequestDto>}
-
-    export const usePostReports = <TError = ErrorType<ProblemDetails>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postReports>>, TError,PostReportsMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postReports>>,
-        TError,
-        PostReportsMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostReportsMutationOptions(options), queryClient);
-    }
-
 export const getQuizQuizIdDrills = (
     quizId: number,
  options?: SecondParameter<typeof customInstance>,signal?: AbortSignal
@@ -1043,79 +477,6 @@ export const getQuizQuizIdDrills = (
     },
       options);
     }
-
-
-
-
-export const getGetQuizQuizIdDrillsQueryKey = (quizId: number,) => {
-    const queryKey = [
-    `/quiz/${quizId}/drills`
-    ] as const;
-    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getQuizQuizIdDrills>>, ErrorType<unknown>>;
-    }
-
-
-export const getGetQuizQuizIdDrillsQueryOptions = <TData = Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError = ErrorType<unknown>>(quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetQuizQuizIdDrillsQueryKey(quizId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getQuizQuizIdDrills>>> = ({ signal }) => getQuizQuizIdDrills(quizId, requestOptions, signal);
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: quizId !== null && quizId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError> }
-}
-
-export type GetQuizQuizIdDrillsQueryResult = NonNullable<Awaited<ReturnType<typeof getQuizQuizIdDrills>>>
-export type GetQuizQuizIdDrillsQueryError = ErrorType<unknown>
-
-
-export function useGetQuizQuizIdDrills<TData = Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError = ErrorType<unknown>>(
- quizId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError, TData>> & Pick<
-        DefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuizQuizIdDrills>>,
-          TError,
-          Awaited<ReturnType<typeof getQuizQuizIdDrills>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError> }
-export function useGetQuizQuizIdDrills<TData = Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError = ErrorType<unknown>>(
- quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError, TData>> & Pick<
-        UndefinedInitialDataOptions<
-          Awaited<ReturnType<typeof getQuizQuizIdDrills>>,
-          TError,
-          Awaited<ReturnType<typeof getQuizQuizIdDrills>>
-        > , 'initialData'
-      >, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError> }
-export function useGetQuizQuizIdDrills<TData = Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError = ErrorType<unknown>>(
- quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
-  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError> }
-export function useGetQuizQuizIdDrills<TData = Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError = ErrorType<unknown>>(
- quizId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError, TData>>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient
- ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError> } {
-
-  const queryOptions = getGetQuizQuizIdDrillsQueryOptions(quizId,options)
-
-  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getQuizQuizIdDrills>>, TError> };
-
-  return withQueryKey(query, queryOptions.queryKey);
-}
-
-
-
-
 
 
 
@@ -1137,52 +498,6 @@ export const postQuizQuizIdDrillsDrillIdStart = (
 
 
 
-
-export const getPostQuizQuizIdDrillsDrillIdStartMutationKey = () => ['postQuizQuizIdDrillsDrillIdStart'] as const;
-
-export const getPostQuizQuizIdDrillsDrillIdStartMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdStart>>, TError,PostQuizQuizIdDrillsDrillIdStartMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdStart>>, TError,PostQuizQuizIdDrillsDrillIdStartMutationVariables, TContext> => {
-
-const mutationKey = getPostQuizQuizIdDrillsDrillIdStartMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdStart>>, PostQuizQuizIdDrillsDrillIdStartMutationVariables> = (props) => {
-          const {quizId,drillId,data} = props ?? {};
-
-          return  postQuizQuizIdDrillsDrillIdStart(quizId,drillId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostQuizQuizIdDrillsDrillIdStartMutationResult = NonNullable<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdStart>>>
-    export type PostQuizQuizIdDrillsDrillIdStartMutationBody = BodyType<StartQuizRequestDto>
-    export type PostQuizQuizIdDrillsDrillIdStartMutationError = ErrorType<unknown>
-    export type PostQuizQuizIdDrillsDrillIdStartMutationVariables = {quizId: number;drillId: number;data: BodyType<StartQuizRequestDto>}
-
-    export const usePostQuizQuizIdDrillsDrillIdStart = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdStart>>, TError,PostQuizQuizIdDrillsDrillIdStartMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdStart>>,
-        TError,
-        PostQuizQuizIdDrillsDrillIdStartMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostQuizQuizIdDrillsDrillIdStartMutationOptions(options), queryClient);
-    }
-
 export const postQuizQuizIdDrillsDrillIdCheck = (
     quizId: number,
     drillId: number,
@@ -1201,52 +516,6 @@ export const postQuizQuizIdDrillsDrillIdCheck = (
 
 
 
-
-export const getPostQuizQuizIdDrillsDrillIdCheckMutationKey = () => ['postQuizQuizIdDrillsDrillIdCheck'] as const;
-
-export const getPostQuizQuizIdDrillsDrillIdCheckMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdCheck>>, TError,PostQuizQuizIdDrillsDrillIdCheckMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdCheck>>, TError,PostQuizQuizIdDrillsDrillIdCheckMutationVariables, TContext> => {
-
-const mutationKey = getPostQuizQuizIdDrillsDrillIdCheckMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdCheck>>, PostQuizQuizIdDrillsDrillIdCheckMutationVariables> = (props) => {
-          const {quizId,drillId,data} = props ?? {};
-
-          return  postQuizQuizIdDrillsDrillIdCheck(quizId,drillId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostQuizQuizIdDrillsDrillIdCheckMutationResult = NonNullable<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdCheck>>>
-    export type PostQuizQuizIdDrillsDrillIdCheckMutationBody = BodyType<CheckAnswerRequestDto>
-    export type PostQuizQuizIdDrillsDrillIdCheckMutationError = ErrorType<unknown>
-    export type PostQuizQuizIdDrillsDrillIdCheckMutationVariables = {quizId: number;drillId: number;data: BodyType<CheckAnswerRequestDto>}
-
-    export const usePostQuizQuizIdDrillsDrillIdCheck = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdCheck>>, TError,PostQuizQuizIdDrillsDrillIdCheckMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdCheck>>,
-        TError,
-        PostQuizQuizIdDrillsDrillIdCheckMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostQuizQuizIdDrillsDrillIdCheckMutationOptions(options), queryClient);
-    }
-
 export const postQuizQuizIdDrillsDrillIdFinish = (
     quizId: number,
     drillId: number,
@@ -1264,50 +533,4 @@ export const postQuizQuizIdDrillsDrillIdFinish = (
     }
 
 
-
-
-export const getPostQuizQuizIdDrillsDrillIdFinishMutationKey = () => ['postQuizQuizIdDrillsDrillIdFinish'] as const;
-
-export const getPostQuizQuizIdDrillsDrillIdFinishMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdFinish>>, TError,PostQuizQuizIdDrillsDrillIdFinishMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
-): UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdFinish>>, TError,PostQuizQuizIdDrillsDrillIdFinishMutationVariables, TContext> => {
-
-const mutationKey = getPostQuizQuizIdDrillsDrillIdFinishMutationKey();
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdFinish>>, PostQuizQuizIdDrillsDrillIdFinishMutationVariables> = (props) => {
-          const {quizId,drillId,data} = props ?? {};
-
-          return  postQuizQuizIdDrillsDrillIdFinish(quizId,drillId,data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type PostQuizQuizIdDrillsDrillIdFinishMutationResult = NonNullable<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdFinish>>>
-    export type PostQuizQuizIdDrillsDrillIdFinishMutationBody = BodyType<FinishDrillRequestDto>
-    export type PostQuizQuizIdDrillsDrillIdFinishMutationError = ErrorType<unknown>
-    export type PostQuizQuizIdDrillsDrillIdFinishMutationVariables = {quizId: number;drillId: number;data: BodyType<FinishDrillRequestDto>}
-
-    export const usePostQuizQuizIdDrillsDrillIdFinish = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdFinish>>, TError,PostQuizQuizIdDrillsDrillIdFinishMutationVariables, TContext>, request?: SecondParameter<typeof customInstance>}
- , queryClient?: QueryClient): UseMutationResult<
-        Awaited<ReturnType<typeof postQuizQuizIdDrillsDrillIdFinish>>,
-        TError,
-        PostQuizQuizIdDrillsDrillIdFinishMutationVariables,
-        TContext
-      > => {
-      return useMutation(getPostQuizQuizIdDrillsDrillIdFinishMutationOptions(options), queryClient);
-    }
 
