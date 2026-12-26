@@ -38,7 +38,7 @@ public class SubmissionGrader
         // Grade against the question set served at start, not whatever the client echoes back:
         // an unanswered served question stays in the denominator and counts as wrong (issue #11).
         var questions = await _questionRepository.GetQuestionsByIds(submission.ServedQuestionIds);
-        var served = ServedVerdict.ForEach(questions, submission.RecordedAnswers);
+        var served = ServedVerdict.ForEach(submission, questions);
 
         var grading = ScoringRules.For(mode, quiz)
             .Score(served.Select(v => new GradedQuestion(v.Question.Domain, v.IsCorrect)).ToList());
@@ -62,10 +62,18 @@ public class SubmissionGrader
 
         public Confidence? Confidence => Recorded?.Confidence;
 
-        public static List<ServedVerdict> ForEach(List<Question> questions, List<RecordedAnswer> recordedAnswers)
+        /// <summary>
+        /// In served order, which the results' numbering, replay strip and longest run all read.
+        /// The repository promises no order. A Question deleted by a reseed since is skipped.
+        /// </summary>
+        public static List<ServedVerdict> ForEach(Submission submission, List<Question> questions)
         {
-            var recorded = recordedAnswers.ToDictionary(r => r.QuestionId);
-            return questions.Select(q => new ServedVerdict(q, recorded.GetValueOrDefault(q.Id))).ToList();
+            var byId = questions.ToDictionary(q => q.Id);
+            var recorded = submission.RecordedAnswers.ToDictionary(r => r.QuestionId);
+            return submission.ServedQuestionIds
+                .Where(byId.ContainsKey)
+                .Select(id => new ServedVerdict(byId[id], recorded.GetValueOrDefault(id)))
+                .ToList();
         }
     }
 

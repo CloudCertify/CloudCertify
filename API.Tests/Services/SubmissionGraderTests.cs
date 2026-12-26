@@ -48,6 +48,21 @@ public class SubmissionGraderTests
     }
 
     [Fact]
+    public async Task Finish_ListsQuestionsInServedOrder_SkippingOnesThatNoLongerExist()
+    {
+        // The repository answers in its own order, and a reseed may have deleted a served Question.
+        Serve(Question(100, "D", correctIds: [1], wrongIds: [2]),
+              Question(101, "D", correctIds: [3], wrongIds: [4]));
+        var submission = Exam(Stamped(100, true, 1));
+        submission.ServedQuestionIds = [101, 999, 100];
+
+        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
+
+        Assert.Equal([101, 100], response.Questions.Select(q => q.Id));
+        Assert.Equal([false, true], response.Questions.Select(q => q.IsCorrect));
+    }
+
+    [Fact]
     public async Task Finish_CountsLuckyGuessesAndMisconceptions_FromTheStamp()
     {
         // Every key disagrees with its stamp, so counting off the key would invert both counts.
