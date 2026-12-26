@@ -45,6 +45,7 @@ public class AttemptOwnershipTests : IAsyncLifetime
             Email = email, UserId = ownerId, ServedQuestionIds = [100]
         };
         _api.Submissions.Setup(r => r.GetById(5)).ReturnsAsync(submission);
+        _api.Submissions.Setup(r => r.RecordAnswer(It.IsAny<RecordedAnswer>())).ReturnsAsync((RecordedAnswer answer) => answer);
         _api.Quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(new Quiz { Id = 1, Slug = "XYZ-C99" });
         _api.Questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>())).ReturnsAsync([Question(100, "D", [7], [8])]);
 
@@ -55,5 +56,25 @@ public class AttemptOwnershipTests : IAsyncLifetime
         Assert.Equal(allowed ? (action == "answer" ? 204 : 200) : 403, (int)response.StatusCode);
         var writes = _api.Submissions.Invocations.Count(i => i.Method.Name != "GetById");
         Assert.Equal(allowed ? 1 : 0, writes);
+    }
+
+    [Theory]
+    [InlineData("submit", Mode.Exam)]
+    [InlineData("drills/2/check", Mode.Practice)]
+    [InlineData("drills/2/finish", Mode.Practice)]
+    public async Task AFinishedAttempt_IsReadBackOnlyToItsUser(string action, Mode mode)
+    {
+        _api.Submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
+        {
+            Id = 5, QuizId = 1, DrillId = mode == Mode.Practice ? 2 : null, Mode = mode, UserId = 7,
+            ServedQuestionIds = [100], RecordedAnswers = [Stamped(100, true, 7)], Finished = true, Score = 100
+        });
+        _api.Quizzes.Setup(r => r.GetQuizById(1)).ReturnsAsync(new Quiz { Id = 1, Slug = "XYZ-C99" });
+        _api.Questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>())).ReturnsAsync([Question(100, "D", [7], [8])]);
+        var body = new { submissionId = 5, questionId = 100, answerIds = new[] { 8 } };
+
+        Assert.Equal(200, (int)(await _api.Post($"/quiz/1/{action}", body, userId: 7)).StatusCode);
+        Assert.Equal(403, (int)(await _api.Post($"/quiz/1/{action}", body, userId: 8)).StatusCode);
+        Assert.Equal(403, (int)(await _api.Post($"/quiz/1/{action}", body)).StatusCode);
     }
 }

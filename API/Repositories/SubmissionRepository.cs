@@ -1,5 +1,6 @@
 using API.Entities;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace API.Repositories;
 
@@ -26,10 +27,22 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
             .FirstOrDefaultAsync(s => s.Id == submissionId);
     }
 
-    public async Task RecordAnswer(RecordedAnswer recordedAnswer)
+    public async Task<RecordedAnswer> RecordAnswer(RecordedAnswer recordedAnswer)
     {
-        context.Set<RecordedAnswer>().Add(recordedAnswer);
-        await context.SaveChangesAsync();
+        try
+        {
+            context.Set<RecordedAnswer>().Add(recordedAnswer);
+            await context.SaveChangesAsync();
+            return recordedAnswer;
+        }
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Two Checks of one Question at once: the (Submission, Question) key keeps the first
+            // and the second reads it back, so both requests answer with the same verdict.
+            context.Entry(recordedAnswer).State = EntityState.Detached;
+            return await context.Set<RecordedAnswer>().AsNoTracking().FirstAsync(r =>
+                r.SubmissionId == recordedAnswer.SubmissionId && r.QuestionId == recordedAnswer.QuestionId);
+        }
     }
 
     public async Task SaveAnswer(RecordedAnswer recordedAnswer)

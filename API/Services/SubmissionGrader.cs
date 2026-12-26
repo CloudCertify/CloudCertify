@@ -8,8 +8,8 @@ namespace API.Services;
 /// <summary>
 /// Single grade-and-finish flow shared by the Exam and Practice submit paths. Callers load the
 /// Submission once and hand it over; this owns the lifecycle guards (ownership, Mode, finished)
-/// so the two paths cannot drift apart and a finished attempt can never be replayed to overwrite
-/// its Score (issue #12). Correctness is read from the stamps, never the live answer key (ADR 0007).
+/// so the two paths cannot drift apart and repeating a finish can never overwrite the Score
+/// (issue #12). Correctness is read from the stamps, never the live answer key (ADR 0007).
 /// </summary>
 public class SubmissionGrader
 {
@@ -23,17 +23,18 @@ public class SubmissionGrader
     private readonly ISubmissionRepository _submissionRepository;
 
     /// <summary>
-    /// Finishes a loaded Submission: applies every lifecycle guard (ownership, Mode, not
-    /// finished), grades its served set from the verdicts stamped on its Recorded Answers
+    /// Finishes a loaded Submission: applies the lifecycle guards (ownership, Mode), grades
+    /// its served set from the verdicts stamped on its Recorded Answers
     /// (ADR 0007), stores the Score and marks it finished. <paramref name="mode"/> is the path the
-    /// Submission arrived on; <paramref name="drillId"/> is null for an Exam.
+    /// Submission arrived on; <paramref name="drillId"/> is null for an Exam. An already finished
+    /// Submission is only read: the same result comes back with its stored Score, so a lost
+    /// response can be asked for again.
     /// </summary>
     /// <example><c>await grader.Finish(submission, quiz, Mode.Practice, callerUserId: 42, drillId: 2);</c></example>
     public async Task<SubmitQuizResponseDto> Finish(Submission submission, Quiz quiz, Mode mode, int? callerUserId, int? drillId = null)
     {
         EnsureBelongsTo(submission, quiz.Id, drillId, callerUserId);
         EnsureMode(submission, mode);
-        EnsureNotFinished(submission);
 
         // Grade against the question set served at start, not whatever the client echoes back:
         // an unanswered served question stays in the denominator and counts as wrong (issue #11).
@@ -43,9 +44,22 @@ public class SubmissionGrader
         var grading = ScoringRules.For(mode, quiz)
             .Score(served.Select(v => new GradedQuestion(v.Question.Domain, v.IsCorrect)).ToList());
 
-        submission.Score = grading.ScaledScore;
-        submission.Finished = true;
-        await _submissionRepository.Update(submission);
+        if (submission.Finished)
+        {
+            // The stored Score is the result, even where the attempt would score differently now:
+            // graded before the stamp counted (ADR 0007), or a served Question deleted since.
+            grading = grading with
+            {
+                ScaledScore = submission.Score,
+                Passed = submission.Score >= grading.PassingScore,
+            };
+        }
+        else
+        {
+            submission.Score = grading.ScaledScore;
+            submission.Finished = true;
+            await _submissionRepository.Update(submission);
+        }
 
         return ToResponse(grading, served, submission.Language);
     }
@@ -167,7 +181,7 @@ public class SubmissionGrader
             $"Submission {submission.Id} is a {submission.Mode} attempt, but was addressed to the {expected} path");
     }
 
-    /// <summary>Rejects an already-finished Submission so a completed attempt cannot be replayed (issue #12).</summary>
+    /// <summary>Rejects a new answer on an already-finished Submission (issue #12).</summary>
     public static void EnsureNotFinished(Submission submission)
     {
         if (!submission.Finished)

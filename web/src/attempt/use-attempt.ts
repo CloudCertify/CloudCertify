@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import axios from 'axios';
 import { toast } from 'sonner';
 import {
   postQuizQuizIdAnswer,
@@ -44,6 +45,7 @@ export function useAttempt({ quizId, drillId }: AttemptTarget) {
   const [state, setState] = useState<AttemptState>(initialAttemptState);
   const stateRef = useRef(state);
   const queueRef = useRef<CommitQueue | null>(null);
+  const finishRef = useRef<() => Promise<void>>(undefined);
 
   const apply = useCallback((action: AttemptAction) => {
     const next = attemptReducer(stateRef.current, action);
@@ -64,7 +66,13 @@ export function useAttempt({ quizId, drillId }: AttemptTarget) {
         return;
       }
       const queue = createCommitQueue(
-        commit => postQuizQuizIdAnswer(target.quizId, { submissionId, ...commit }),
+        commit =>
+          postQuizQuizIdAnswer(target.quizId, { submissionId, ...commit }).catch(error => {
+            if (!axios.isAxiosError(error) || error.response?.status !== 409) throw error;
+            // Already finished: an earlier Submit went through and only its response was lost.
+            // This answer can no longer be saved, so show the result instead of blocking Submit.
+            if (stateRef.current.payload === next.payload) void finishRef.current?.();
+          }),
         (questionId, status) => {
           apply({ type: 'commit', questionId, status });
           if (status === 'failed') toast.error(copy.current.results.answerError);
@@ -173,6 +181,8 @@ export function useAttempt({ quizId, drillId }: AttemptTarget) {
       toast.error(practice ? t.results.finishError : t.results.submitError);
     }
   };
+
+  finishRef.current = finish;
 
   // Practice: advance past a Checked Question; the last Continue finishes.
   const proceed = () => {

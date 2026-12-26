@@ -137,9 +137,10 @@ public class DrillService
 
     /// <summary>
     /// Commits one Question's answer (a Check) and returns instant feedback. Records an immutable
-    /// Recorded Answer; rejects a Submission for the wrong quiz/drill, an already-finished one,
-    /// a Question that was never served, and one already Checked. Practice only (ADR 0002,
-    /// ADR 0010): an Exam attempt never reveals per-Question correctness.
+    /// Recorded Answer; rejects a Submission for the wrong quiz/drill, an already-finished one, and
+    /// a Question that was never served. Repeating a Check returns the stored verdict and stored
+    /// selection and ignores the new one, so a lost response can be asked for again. Practice only
+    /// (ADR 0002, ADR 0010): an Exam attempt never reveals per-Question correctness.
     /// </summary>
     public async Task<CheckAnswerResponseDto> CheckAnswer(int quizId, int drillId, int submissionId, int questionId, List<int> answerIds, int? callerUserId)
     {
@@ -152,13 +153,12 @@ public class DrillService
 
         SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId, callerUserId);
         SubmissionGrader.EnsureMode(submission, Mode.Practice);
-        SubmissionGrader.EnsureNotFinished(submission);
         SubmissionGrader.EnsureServed(submission, questionId);
 
-        if (submission.RecordedAnswers.Any(r => r.QuestionId == questionId))
+        var recorded = submission.RecordedAnswers.FirstOrDefault(r => r.QuestionId == questionId);
+        if (recorded == null)
         {
-            throw new AttemptRefusedException(StatusCodes.Status409Conflict,
-                $"Question {questionId} is already checked on submission {submissionId}; a Recorded Answer is immutable");
+            SubmissionGrader.EnsureNotFinished(submission);
         }
 
         var question = (await _questionRepository.GetQuestionsByIds(new List<int> { questionId })).FirstOrDefault();
@@ -170,21 +170,20 @@ public class DrillService
 
         // Judged once, here: the verdict the visitor is shown is the verdict that is stored, and
         // it is never re-judged against a later answer key (ADR 0007).
-        var isCorrect = QuestionCorrectness.IsCorrect(question, answerIds);
-
-        await _submissionRepository.RecordAnswer(new RecordedAnswer
+        recorded ??= await _submissionRepository.RecordAnswer(new RecordedAnswer
         {
             SubmissionId = submissionId,
             QuestionId = questionId,
             SelectedAnswerIds = answerIds,
-            IsCorrect = isCorrect,
+            IsCorrect = QuestionCorrectness.IsCorrect(question, answerIds),
         });
 
         return new CheckAnswerResponseDto
         {
-            IsCorrect = isCorrect,
+            // An answer from before stamping has no verdict; grading counts it as wrong too (ADR 0007).
+            IsCorrect = recorded.IsCorrect == true,
             CorrectAnswerIds = question.Answers.Where(a => a.IsCorrect).Select(a => a.Id).ToList(),
-            SelectedAnswerIds = answerIds,
+            SelectedAnswerIds = recorded.SelectedAnswerIds,
             // The Submission's stored Language, not the current request header (ADR 0004).
             Explanation = LocalizedContent.Explanation(question, submission.Language),
         };

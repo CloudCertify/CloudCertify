@@ -193,14 +193,34 @@ public class SubmissionGraderTests
     }
 
     [Fact]
-    public async Task Finish_RejectsAFinishedSubmission_AndKeepsItsScore()
+    public async Task Finish_Repeated_ReturnsTheSameResult_AndWritesOnce()
     {
-        var finished = new Submission { Id = 5, QuizId = 1, Mode = Mode.Exam, Finished = true, Score = 88 };
+        var submission = Practice(served: 10, correct: 7);
 
-        await Refusal.Of(409, () => CreateGrader().Finish(finished, Uncataloged, Mode.Exam, null));
+        var first = await CreateGrader().Finish(submission, Uncataloged, Mode.Practice, null, drillId: 2);
+        var second = await CreateGrader().Finish(submission, Uncataloged, Mode.Practice, null, drillId: 2);
 
-        Assert.Equal(88, finished.Score);
-        AssertNotGraded();
+        Assert.Equivalent(first, second, strict: true);
+        _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(1000, true)]
+    [InlineData(100, false)]
+    public async Task Finish_Repeated_KeepsTheStoredScore_WhenGradingNowWouldDisagree(int stored, bool passed)
+    {
+        // Half right would score 550 now; the Score this attempt was given is the one that counts.
+        Serve(Question(100, "D", correctIds: [1], wrongIds: [2]),
+              Question(101, "D", correctIds: [3], wrongIds: [4]));
+        var finished = Exam(Stamped(100, true, 1), Stamped(101, false, 4));
+        finished.Finished = true;
+        finished.Score = stored;
+
+        var response = await CreateGrader().Finish(finished, Uncataloged, Mode.Exam, null);
+
+        Assert.Equal((stored, stored, passed), (response.Score, response.ScaledScore, response.Passed));
+        Assert.Equal(stored, finished.Score);
+        _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
     /// <summary>A Practice Submission on Drill 2 serving <paramref name="served"/> Questions, the first <paramref name="correct"/> stamped right.</summary>

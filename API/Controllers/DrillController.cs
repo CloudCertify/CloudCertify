@@ -64,7 +64,8 @@ public class DrillController : ControllerBase
     /// <summary>
     /// Check a single drill question: commit its answer and get instant feedback
     /// (correctness, the correct answer ids, and the explanation). The Recorded Answer is
-    /// immutable — a checked question cannot be re-answered. Practice only (ADR 0002).
+    /// immutable — a checked question cannot be re-answered, and checking it again returns the
+    /// stored verdict and selection. Practice only (ADR 0002).
     /// </summary>
     [HttpPost("{drillId}/check")]
     public async Task<ActionResult<CheckAnswerResponseDto>> CheckAnswer(int quizId, int drillId, [FromBody] CheckAnswerRequestDto request)
@@ -77,6 +78,7 @@ public class DrillController : ControllerBase
     /// <summary>
     /// Finish a drill attempt: grade the accumulated checked answers and return the
     /// final 0-100 result. Unchecked served questions count as wrong (ADR 0001).
+    /// Finishing again returns the same stored result.
     /// </summary>
     [HttpPost("{drillId}/finish")]
     public async Task<ActionResult<SubmitQuizResponseDto>> FinishDrill(int quizId, int drillId, [FromBody] FinishDrillRequestDto request)

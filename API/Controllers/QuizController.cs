@@ -87,7 +87,7 @@ public class QuizController: ControllerBase
     /// <summary>
     /// Submit a full Quiz attempt: grade the Recorded Answers committed during the attempt and
     /// return the scaled score, domain breakdown, and per-Question review. Served Questions left
-    /// unanswered count as wrong (ADR 0001, ADR 0006).
+    /// unanswered count as wrong (ADR 0001, ADR 0006). Submitting again returns the same stored result.
     /// </summary>
     [HttpPost("{quizId}/submit")]
     public async Task<ActionResult<SubmitQuizResponseDto>> SubmitQuiz(int quizId, [FromBody] SubmitQuizRequestDto request)
