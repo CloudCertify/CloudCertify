@@ -78,7 +78,8 @@ public class QuizController: ControllerBase
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<ActionResult> AnswerQuestion(int quizId, [FromBody] AnswerQuestionRequestDto request)
     {
-        await _quizService.AnswerQuestion(quizId, request.SubmissionId, request.QuestionId, request.AnswerIds, request.Confidence);
+        await _quizService.AnswerQuestion(quizId, request.SubmissionId, request.QuestionId, request.AnswerIds,
+            AuthenticatedUserReader.UserIdOf(User), request.Confidence);
 
         return NoContent();
     }
@@ -86,12 +87,12 @@ public class QuizController: ControllerBase
     /// <summary>
     /// Submit a full Quiz attempt: grade the Recorded Answers committed during the attempt and
     /// return the scaled score, domain breakdown, and per-Question review. Served Questions left
-    /// unanswered count as wrong (ADR 0001, ADR 0006).
+    /// unanswered count as wrong (ADR 0001, ADR 0006). Submitting again returns the same stored result.
     /// </summary>
     [HttpPost("{quizId}/submit")]
     public async Task<ActionResult<SubmitQuizResponseDto>> SubmitQuiz(int quizId, [FromBody] SubmitQuizRequestDto request)
     {
-        var result = await _quizService.SubmitQuiz(quizId, request.SubmissionId);
+        var result = await _quizService.SubmitQuiz(quizId, request.SubmissionId, AuthenticatedUserReader.UserIdOf(User));
         
         return Ok(result);
     }

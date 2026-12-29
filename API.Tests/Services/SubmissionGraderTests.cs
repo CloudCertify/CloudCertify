@@ -40,11 +40,26 @@ public class SubmissionGraderTests
         var submission = Exam(Stamped(100, true, 1));
         submission.ServedQuestionIds = [100, 101];
 
-        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
+        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam, null);
 
         Assert.Equal(1, response.CorrectCount);
         Assert.Equal(2, response.TotalQuestions);
         Assert.False(response.Questions.Single(q => q.Id == 101).IsCorrect);
+    }
+
+    [Fact]
+    public async Task Finish_ListsQuestionsInServedOrder_SkippingOnesThatNoLongerExist()
+    {
+        // The repository answers in its own order, and a reseed may have deleted a served Question.
+        Serve(Question(100, "D", correctIds: [1], wrongIds: [2]),
+              Question(101, "D", correctIds: [3], wrongIds: [4]));
+        var submission = Exam(Stamped(100, true, 1));
+        submission.ServedQuestionIds = [101, 999, 100];
+
+        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam, null);
+
+        Assert.Equal([101, 100], response.Questions.Select(q => q.Id));
+        Assert.Equal([false, true], response.Questions.Select(q => q.IsCorrect));
     }
 
     [Fact]
@@ -59,7 +74,7 @@ public class SubmissionGraderTests
             Rated(Stamped(101, false, 3), Confidence.Confident), // misconception
             Rated(Stamped(102, true, 5), Confidence.Confident)); // neither
 
-        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
+        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam, null);
 
         Assert.Equal(1, response.LuckyGuessCount);
         Assert.Equal(1, response.MisconceptionCount);
@@ -80,7 +95,7 @@ public class SubmissionGraderTests
         var submission = Exam(Stamped(100, true, 1));
         submission.Language = Language.PtBr;
 
-        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
+        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam, null);
 
         var result = Assert.Single(response.Questions);
         Assert.Equal("O que é EC2?", result.Text);
@@ -93,7 +108,7 @@ public class SubmissionGraderTests
     {
         var submission = Practice(served: 10, correct: 7);
 
-        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Practice, drillId: 2);
+        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Practice, null, drillId: 2);
 
         Assert.Equal(70, response.ScaledScore);
         Assert.True(response.Passed); // the pass mark itself passes
@@ -111,7 +126,7 @@ public class SubmissionGraderTests
         submission.Mode = Mode.Exam;
         submission.DrillId = null;
 
-        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam);
+        var response = await CreateGrader().Finish(submission, Uncataloged, Mode.Exam, null);
 
         Assert.Equal(expectedScore, response.ScaledScore);
         Assert.Equal(expectedPass, response.Passed);
@@ -128,7 +143,7 @@ public class SubmissionGraderTests
               Question(4, "Billing, Pricing, and Support", correctIds: [40], wrongIds: [41]));
         var submission = Exam(Stamped(1, false, 11), Stamped(2, false, 21), Stamped(3, false, 31), Stamped(4, true, 40));
 
-        var response = await CreateGrader().Finish(submission, new Quiz { Id = 1, Slug = "CLF-C02" }, Mode.Exam);
+        var response = await CreateGrader().Finish(submission, new Quiz { Id = 1, Slug = "CLF-C02" }, Mode.Exam, null);
 
         Assert.Equal(208, response.ScaledScore);
         Assert.False(response.Passed);
@@ -144,7 +159,7 @@ public class SubmissionGraderTests
               Question(3, "Not In The Guide", correctIds: [30], wrongIds: [31]));
         var submission = Exam(Stamped(1, true, 11), Stamped(2, false, 20), Stamped(3, true, 30));
 
-        var response = await CreateGrader().Finish(submission, new Quiz { Id = 1, Slug = "CLF-C02" }, Mode.Exam);
+        var response = await CreateGrader().Finish(submission, new Quiz { Id = 1, Slug = "CLF-C02" }, Mode.Exam, null);
 
         // An unweighted Domain still counts in the raw tally but adds no weight or breakdown row.
         Assert.Equal(2, response.CorrectCount);
@@ -161,8 +176,7 @@ public class SubmissionGraderTests
         var submission = new Submission { Id = 5, QuizId = 1, DrillId = actualDrillId, Mode = Mode.Exam };
         var quiz = new Quiz { Id = quizId, Slug = "XYZ-C99" };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(submission, quiz, Mode.Exam, addressedDrillId));
+        await Refusal.Of(400, () => CreateGrader().Finish(submission, quiz, Mode.Exam, null, addressedDrillId));
 
         AssertNotGraded();
     }
@@ -173,22 +187,40 @@ public class SubmissionGraderTests
         // A Practice attempt must not fall through to the Scaled Score (ADR 0010).
         var submission = new Submission { Id = 5, QuizId = 1, Mode = Mode.Practice };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(submission, Uncataloged, Mode.Exam));
+        await Refusal.Of(400, () => CreateGrader().Finish(submission, Uncataloged, Mode.Exam, null));
 
         AssertNotGraded();
     }
 
     [Fact]
-    public async Task Finish_RejectsAFinishedSubmission_AndKeepsItsScore()
+    public async Task Finish_Repeated_ReturnsTheSameResult_AndWritesOnce()
     {
-        var finished = new Submission { Id = 5, QuizId = 1, Mode = Mode.Exam, Finished = true, Score = 88 };
+        var submission = Practice(served: 10, correct: 7);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
-            () => CreateGrader().Finish(finished, Uncataloged, Mode.Exam));
+        var first = await CreateGrader().Finish(submission, Uncataloged, Mode.Practice, null, drillId: 2);
+        var second = await CreateGrader().Finish(submission, Uncataloged, Mode.Practice, null, drillId: 2);
 
-        Assert.Equal(88, finished.Score);
-        AssertNotGraded();
+        Assert.Equivalent(first, second, strict: true);
+        _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(1000, true)]
+    [InlineData(100, false)]
+    public async Task Finish_Repeated_KeepsTheStoredScore_WhenGradingNowWouldDisagree(int stored, bool passed)
+    {
+        // Half right would score 550 now; the Score this attempt was given is the one that counts.
+        Serve(Question(100, "D", correctIds: [1], wrongIds: [2]),
+              Question(101, "D", correctIds: [3], wrongIds: [4]));
+        var finished = Exam(Stamped(100, true, 1), Stamped(101, false, 4));
+        finished.Finished = true;
+        finished.Score = stored;
+
+        var response = await CreateGrader().Finish(finished, Uncataloged, Mode.Exam, null);
+
+        Assert.Equal((stored, stored, passed), (response.Score, response.ScaledScore, response.Passed));
+        Assert.Equal(stored, finished.Score);
+        _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
     /// <summary>A Practice Submission on Drill 2 serving <paramref name="served"/> Questions, the first <paramref name="correct"/> stamped right.</summary>

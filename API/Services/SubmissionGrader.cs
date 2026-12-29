@@ -8,8 +8,8 @@ namespace API.Services;
 /// <summary>
 /// Single grade-and-finish flow shared by the Exam and Practice submit paths. Callers load the
 /// Submission once and hand it over; this owns the lifecycle guards (ownership, Mode, finished)
-/// so the two paths cannot drift apart and a finished attempt can never be replayed to overwrite
-/// its Score (issue #12). Correctness is read from the stamps, never the live answer key (ADR 0007).
+/// so the two paths cannot drift apart and repeating a finish can never overwrite the Score
+/// (issue #12). Correctness is read from the stamps, never the live answer key (ADR 0007).
 /// </summary>
 public class SubmissionGrader
 {
@@ -23,29 +23,43 @@ public class SubmissionGrader
     private readonly ISubmissionRepository _submissionRepository;
 
     /// <summary>
-    /// Finishes a loaded Submission: applies every lifecycle guard (ownership, Mode, not
-    /// finished), grades its served set from the verdicts stamped on its Recorded Answers
+    /// Finishes a loaded Submission: applies the lifecycle guards (ownership, Mode), grades
+    /// its served set from the verdicts stamped on its Recorded Answers
     /// (ADR 0007), stores the Score and marks it finished. <paramref name="mode"/> is the path the
-    /// Submission arrived on; <paramref name="drillId"/> is null for an Exam.
+    /// Submission arrived on; <paramref name="drillId"/> is null for an Exam. An already finished
+    /// Submission is only read: the same result comes back with its stored Score, so a lost
+    /// response can be asked for again.
     /// </summary>
-    /// <example><c>await grader.Finish(submission, quiz, Mode.Practice, drillId: 2);</c></example>
-    public async Task<SubmitQuizResponseDto> Finish(Submission submission, Quiz quiz, Mode mode, int? drillId = null)
+    /// <example><c>await grader.Finish(submission, quiz, Mode.Practice, callerUserId: 42, drillId: 2);</c></example>
+    public async Task<SubmitQuizResponseDto> Finish(Submission submission, Quiz quiz, Mode mode, int? callerUserId, int? drillId = null)
     {
-        EnsureBelongsTo(submission, quiz.Id, drillId);
+        EnsureBelongsTo(submission, quiz.Id, drillId, callerUserId);
         EnsureMode(submission, mode);
-        EnsureNotFinished(submission);
 
         // Grade against the question set served at start, not whatever the client echoes back:
         // an unanswered served question stays in the denominator and counts as wrong (issue #11).
         var questions = await _questionRepository.GetQuestionsByIds(submission.ServedQuestionIds);
-        var served = ServedVerdict.ForEach(questions, submission.RecordedAnswers);
+        var served = ServedVerdict.ForEach(submission, questions);
 
         var grading = ScoringRules.For(mode, quiz)
             .Score(served.Select(v => new GradedQuestion(v.Question.Domain, v.IsCorrect)).ToList());
 
-        submission.Score = grading.ScaledScore;
-        submission.Finished = true;
-        await _submissionRepository.Update(submission);
+        if (submission.Finished)
+        {
+            // The stored Score is the result, even where the attempt would score differently now:
+            // graded before the stamp counted (ADR 0007), or a served Question deleted since.
+            grading = grading with
+            {
+                ScaledScore = submission.Score,
+                Passed = submission.Score >= grading.PassingScore,
+            };
+        }
+        else
+        {
+            submission.Score = grading.ScaledScore;
+            submission.Finished = true;
+            await _submissionRepository.Update(submission);
+        }
 
         return ToResponse(grading, served, submission.Language);
     }
@@ -62,10 +76,18 @@ public class SubmissionGrader
 
         public Confidence? Confidence => Recorded?.Confidence;
 
-        public static List<ServedVerdict> ForEach(List<Question> questions, List<RecordedAnswer> recordedAnswers)
+        /// <summary>
+        /// In served order, which the results' numbering, replay strip and longest run all read.
+        /// The repository promises no order. A Question deleted by a reseed since is skipped.
+        /// </summary>
+        public static List<ServedVerdict> ForEach(Submission submission, List<Question> questions)
         {
-            var recorded = recordedAnswers.ToDictionary(r => r.QuestionId);
-            return questions.Select(q => new ServedVerdict(q, recorded.GetValueOrDefault(q.Id))).ToList();
+            var byId = questions.ToDictionary(q => q.Id);
+            var recorded = submission.RecordedAnswers.ToDictionary(r => r.QuestionId);
+            return submission.ServedQuestionIds
+                .Where(byId.ContainsKey)
+                .Select(id => new ServedVerdict(byId[id], recorded.GetValueOrDefault(id)))
+                .ToList();
         }
     }
 
@@ -115,20 +137,34 @@ public class SubmissionGrader
     }
 
     /// <summary>
-    /// Rejects a Submission addressed to the wrong quiz/drill, so a Submission id from one
-    /// attempt cannot be replayed against another (issue #12). Shared by the full-quiz finish,
-    /// the drill finish, and drill Check so the ownership rule has one definition.
+    /// Rejects a caller who is not the Submission's User, then a Submission addressed to the wrong
+    /// quiz/drill, so a Submission id from one attempt cannot be replayed against another (issue
+    /// #12). Shared by Answer, Check, Submit and Finish so the ownership rule has one definition.
     /// </summary>
-    public static void EnsureBelongsTo(Submission submission, int expectedQuizId, int? expectedDrillId)
+    /// <remarks>
+    /// A Submission with a User answers only to that User, with one exception: Claiming also stamps
+    /// UserId on attempts still running in a tab that has no token, so until it is finished a
+    /// Claimed one stays addressed by id. Email is what marks it, since Claiming keeps it. Once
+    /// finished it is its User's history. Call this before anything sets Finished (ADR 0003).
+    /// 403 and never 401: the web app drops its session on a 401.
+    /// </remarks>
+    /// <example><c>SubmissionGrader.EnsureBelongsTo(submission, quizId, drillId, callerUserId: 42);</c></example>
+    public static void EnsureBelongsTo(Submission submission, int expectedQuizId, int? expectedDrillId, int? callerUserId)
     {
+        var stillRunningClaimed = submission.Email != null && !submission.Finished;
+        if (submission.UserId != null && submission.UserId != callerUserId && !stillRunningClaimed)
+        {
+            throw new AttemptRefusedException(StatusCodes.Status403Forbidden,
+                $"Submission {submission.Id} belongs to a User; expected that User's token");
+        }
+
         if (submission.QuizId == expectedQuizId && submission.DrillId == expectedDrillId)
         {
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Submission {submission.Id} belongs to quiz {submission.QuizId}/drill {Describe(submission.DrillId)}, " +
-            $"but was addressed to quiz {expectedQuizId}/drill {Describe(expectedDrillId)}");
+        throw new AttemptRefusedException(StatusCodes.Status400BadRequest,
+            $"Submission {submission.Id} was not started on quiz {expectedQuizId}/drill {Describe(expectedDrillId)}");
     }
 
     /// <summary>
@@ -143,11 +179,11 @@ public class SubmissionGrader
             return;
         }
 
-        throw new InvalidOperationException(
+        throw new AttemptRefusedException(StatusCodes.Status400BadRequest,
             $"Submission {submission.Id} is a {submission.Mode} attempt, but was addressed to the {expected} path");
     }
 
-    /// <summary>Rejects an already-finished Submission so a completed attempt cannot be replayed (issue #12).</summary>
+    /// <summary>Rejects a new answer on an already-finished Submission (issue #12).</summary>
     public static void EnsureNotFinished(Submission submission)
     {
         if (!submission.Finished)
@@ -155,8 +191,8 @@ public class SubmissionGrader
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Submission {submission.Id} is already finished (Score {submission.Score}); cannot resubmit");
+        throw new AttemptRefusedException(StatusCodes.Status409Conflict,
+            $"Submission {submission.Id} is already finished");
     }
 
     /// <summary>
@@ -171,9 +207,8 @@ public class SubmissionGrader
             return;
         }
 
-        throw new InvalidOperationException(
-            $"Question {questionId} was not served to submission {submission.Id}; " +
-            $"served questions are [{string.Join(", ", submission.ServedQuestionIds)}]");
+        throw new AttemptRefusedException(StatusCodes.Status400BadRequest,
+            $"Question {questionId} was not served to submission {submission.Id}");
     }
 
     private static string Describe(int? drillId) => drillId?.ToString() ?? "none";

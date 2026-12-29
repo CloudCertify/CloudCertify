@@ -88,7 +88,7 @@ public class QuizService
 
          if (!quiz.IsAvailable)
          {
-             throw new InvalidOperationException("Quiz is not available");
+             throw new AttemptRefusedException(StatusCodes.Status409Conflict, $"Quiz {quizId} is not available");
          }
 
           var pool = quiz.Questions?.ToList() ?? new List<Question>();
@@ -172,17 +172,17 @@ public class QuizService
      /// Correctness is judged here and stored on the Recorded Answer, re-stamped on each revision
      /// and never re-judged afterwards (ADR 0007). It stays out of the response.
      /// </summary>
-     /// <example>await quizService.AnswerQuestion(quizId: 1, submissionId: 42, questionId: 100, [7], Confidence.Guess);</example>
-     public async Task AnswerQuestion(int quizId, int submissionId, int questionId, List<int> answerIds, Confidence? confidence = null)
+     /// <example>await quizService.AnswerQuestion(quizId: 1, submissionId: 42, questionId: 100, [7], callerUserId: null, Confidence.Guess);</example>
+     public async Task AnswerQuestion(int quizId, int submissionId, int questionId, List<int> answerIds, int? callerUserId, Confidence? confidence = null)
      {
          var submission = await _submissionRepository.GetById(submissionId);
 
          if (submission == null)
          {
-             throw new InvalidOperationException($"Submission {submissionId} not found");
+             throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
          }
 
-         SubmissionGrader.EnsureBelongsTo(submission, quizId, expectedDrillId: null);
+         SubmissionGrader.EnsureBelongsTo(submission, quizId, expectedDrillId: null, callerUserId);
          // A Practice Submission must go through Check, which is immutable (ADR 0002).
          SubmissionGrader.EnsureMode(submission, Mode.Exam);
          SubmissionGrader.EnsureNotFinished(submission);
@@ -213,24 +213,24 @@ public class QuizService
      /// source of truth for what the visitor answered (ADR 0006) and a served Question with no
      /// Recorded Answer counts as wrong (ADR 0001).
      /// </summary>
-     public async Task<SubmitQuizResponseDto> SubmitQuiz(int quizId, int submissionId)
+     public async Task<SubmitQuizResponseDto> SubmitQuiz(int quizId, int submissionId, int? callerUserId)
      {
          var quiz = await _quizRepository.GetQuizById(quizId);
          if (quiz == null)
          {
-             throw new InvalidOperationException($"Quiz {quizId} not found");
+             throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Quiz {quizId} not found");
          }
 
          var submission = await _submissionRepository.GetById(submissionId);
          if (submission == null)
          {
-             throw new InvalidOperationException($"Submission {submissionId} not found");
+             throw new AttemptRefusedException(StatusCodes.Status404NotFound, $"Submission {submissionId} not found");
          }
 
          // Guards (ownership, Mode, finished) and grading live in the shared grader so the Exam and
          // Practice paths cannot diverge again (issue #12). Mode.Exam keeps a Practice attempt off
          // the Scaled Score (ADR 0010).
-         return await _submissionGrader.Finish(submission, quiz, Mode.Exam);
+         return await _submissionGrader.Finish(submission, quiz, Mode.Exam, callerUserId);
      }
 
      public async Task CreateQuiz(Quiz quiz)

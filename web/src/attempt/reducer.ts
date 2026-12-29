@@ -184,6 +184,8 @@ export function attemptReducer(state: AttemptState, action: AttemptAction): Atte
       return {
         ...state,
         checking: false,
+        // A retry may be answered with an earlier Check: the stored selection is the one that counts.
+        selections: { ...state.selections, [action.questionId]: action.check.selectedAnswerIds },
         checks: { ...state.checks, [action.questionId]: action.check }
       };
     case 'checkFailed':

@@ -1,3 +1,4 @@
+import { AxiosError, type AxiosResponse } from 'axios';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetNavigation } from '@/test/navigation';
@@ -248,6 +249,24 @@ describe('Exam', () => {
     await waitFor(() => expect(attempt.current.status).toBe('finished'));
   });
 
+  it('shows the stored result when an answer meets an already finished attempt', async () => {
+    // The first Submit went through and only its response was lost.
+    api.postQuizQuizIdSubmit.mockRejectedValueOnce(new Error('offline'));
+    await started(exam);
+    const { result: attempt } = await mount(exam);
+    act(() => attempt.current.requestSubmit());
+    act(() => attempt.current.confirmSubmit());
+    await waitFor(() => expect(attempt.current.submitting).toBe(false));
+    api.postQuizQuizIdAnswer.mockRejectedValueOnce(
+      new AxiosError('Conflict', undefined, undefined, undefined, { status: 409 } as AxiosResponse)
+    );
+    act(() => attempt.current.select(11));
+    await waitFor(() => expect(attempt.current.status).toBe('finished'));
+    expect(attempt.current.result).toEqual(result);
+    expect(api.postQuizQuizIdSubmit).toHaveBeenCalledTimes(2);
+    expect(toastError).not.toHaveBeenCalledWith(en.results.answerError);
+  });
+
   it('restores selections, Confidence and the current Question after a reload', async () => {
     await started(exam);
     const hook = await mount(exam);
@@ -334,6 +353,40 @@ describe('Practice', () => {
     expect(toastError).toHaveBeenCalledWith(en.results.checkError);
     expect(attempt.current.phase).toBe('answering');
     expect(attempt.current.canCheck).toBe(true);
+  });
+
+  it('shows the stored Check when a retry sends a different selection', async () => {
+    // The first Check was recorded and only its response was lost.
+    api.postQuizQuizIdDrillsDrillIdCheck.mockRejectedValueOnce(new Error('offline'));
+    await started(drill);
+    const { result: attempt } = await mount(drill);
+    act(() => attempt.current.select(11));
+    act(() => attempt.current.select(13));
+    await act(() => attempt.current.check());
+    act(() => attempt.current.select(13));
+    act(() => attempt.current.select(12));
+    const stored = { isCorrect: false, correctAnswerIds: [11, 12], selectedAnswerIds: [11, 13] };
+    api.postQuizQuizIdDrillsDrillIdCheck.mockResolvedValueOnce({ data: stored });
+    await act(() => attempt.current.check());
+    expect(attempt.current.phase).toBe('checked');
+    expect(attempt.current.checkResponse).toEqual(stored);
+    expect(attempt.current.selectedIds).toEqual([11, 13]);
+  });
+
+  it('shows the result when finishing is retried after a failed request', async () => {
+    api.postQuizQuizIdDrillsDrillIdCheck.mockResolvedValueOnce({
+      data: { isCorrect: true, correctAnswerIds: [21], selectedAnswerIds: [21] }
+    });
+    api.postQuizQuizIdDrillsDrillIdFinish.mockRejectedValueOnce(new Error('offline'));
+    await started(drill, { ...drillDetail, questions: [single(2)] });
+    const { result: attempt } = await mount(drill);
+    act(() => attempt.current.select(21));
+    await act(() => attempt.current.check());
+    act(() => attempt.current.proceed());
+    await waitFor(() => expect(toastError).toHaveBeenCalledWith(en.results.finishError));
+    act(() => attempt.current.proceed());
+    await waitFor(() => expect(attempt.current.result).toEqual(result));
+    expect(attempt.current.status).toBe('finished');
   });
 
   it('finishes on the last Continue', async () => {

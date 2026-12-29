@@ -3,7 +3,6 @@ using API.Model.Request;
 using API.Model.Response;
 using API.Services;
 using API.Services.Auth;
-using API.Services.Drills;
 using Microsoft.AspNetCore.Mvc;
 
 namespace API.Controllers;
@@ -52,18 +51,7 @@ public class DrillController : ControllerBase
 
         var language = LanguageResolver.Resolve(Request.Headers.AcceptLanguage);
         Response.Headers.Vary = "Accept-Language"; // cache-safe: response body varies by language (ADR 0004)
-
-        DrillDetailDto? drillDetail;
-        try
-        {
-            drillDetail = await _drillService.StartDrill(quizId, drillId, request.Email, userId, language);
-        }
-        catch (MistakesNotStartableException exception)
-        {
-            return exception.Gate == MistakesGate.SignInRequired
-                ? Unauthorized(exception.Message)
-                : Conflict(exception.Message);
-        }
+        var drillDetail = await _drillService.StartDrill(quizId, drillId, request.Email, userId, language);
 
         if (drillDetail == null)
         {
@@ -76,23 +64,26 @@ public class DrillController : ControllerBase
     /// <summary>
     /// Check a single drill question: commit its answer and get instant feedback
     /// (correctness, the correct answer ids, and the explanation). The Recorded Answer is
-    /// immutable — a checked question cannot be re-answered. Practice only (ADR 0002).
+    /// immutable — a checked question cannot be re-answered, and checking it again returns the
+    /// stored verdict and selection. Practice only (ADR 0002).
     /// </summary>
     [HttpPost("{drillId}/check")]
     public async Task<ActionResult<CheckAnswerResponseDto>> CheckAnswer(int quizId, int drillId, [FromBody] CheckAnswerRequestDto request)
     {
-        var result = await _drillService.CheckAnswer(quizId, drillId, request.SubmissionId, request.QuestionId, request.AnswerIds);
+        var result = await _drillService.CheckAnswer(quizId, drillId, request.SubmissionId, request.QuestionId, request.AnswerIds,
+            AuthenticatedUserReader.UserIdOf(User));
         return Ok(result);
     }
 
     /// <summary>
     /// Finish a drill attempt: grade the accumulated checked answers and return the
     /// final 0-100 result. Unchecked served questions count as wrong (ADR 0001).
+    /// Finishing again returns the same stored result.
     /// </summary>
     [HttpPost("{drillId}/finish")]
     public async Task<ActionResult<SubmitQuizResponseDto>> FinishDrill(int quizId, int drillId, [FromBody] FinishDrillRequestDto request)
     {
-        var result = await _drillService.FinishDrill(quizId, drillId, request.SubmissionId);
+        var result = await _drillService.FinishDrill(quizId, drillId, request.SubmissionId, AuthenticatedUserReader.UserIdOf(User));
         return Ok(result);
     }
 }

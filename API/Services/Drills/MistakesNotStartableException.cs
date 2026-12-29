@@ -12,16 +12,19 @@ public enum MistakesGate
 
 /// <summary>
 /// The Mistakes Drill refusing to start. Both cases are ordinary states of the visitor's
-/// history, not faults, so the caller turns them into a status rather than an error page.
+/// history, not faults. The web app branches on the two statuses, so they must not change.
 /// </summary>
-public sealed class MistakesNotStartableException : InvalidOperationException
+public sealed class MistakesNotStartableException : AttemptRefusedException
 {
-    public MistakesNotStartableException(MistakesGate gate) : base(Describe(gate))
+    public MistakesNotStartableException(MistakesGate gate) : base(StatusOf(gate), Describe(gate))
     {
         Gate = gate;
     }
 
     public MistakesGate Gate { get; }
+
+    private static int StatusOf(MistakesGate gate) =>
+        gate == MistakesGate.SignInRequired ? StatusCodes.Status401Unauthorized : StatusCodes.Status409Conflict;
 
     private static string Describe(MistakesGate gate) => gate switch
     {

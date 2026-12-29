@@ -19,6 +19,7 @@ public class DrillServiceTests
     {
         // FinishDrill hands the grader the parent Quiz; any id resolves to an uncataloged Quiz.
         _quizzes.Setup(r => r.GetQuizById(It.IsAny<int>())).ReturnsAsync((int id) => new Quiz { Id = id, Slug = "XYZ-C99" });
+        _submissions.Setup(r => r.RecordAnswer(It.IsAny<RecordedAnswer>())).ReturnsAsync((RecordedAnswer answer) => answer);
     }
 
     private DrillService CreateService(DateTime? now = null) =>
@@ -73,7 +74,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.StartDrill(1, 2, "u@e.com", null));
+        await Refusal.Of(409, () => service.StartDrill(1, 2, "u@e.com", null));
     }
 
     /// <summary>A Question in this Domain, ids derived from the Question id so they never collide.</summary>
@@ -190,7 +191,7 @@ public class DrillServiceTests
         _questions.Setup(r => r.GetQuestionsByIds(It.Is<List<int>>(ids => ids.SequenceEqual(new[] { 10 }))))
             .ReturnsAsync(new List<Question> { question });
 
-        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 });
+        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null);
 
         Assert.True(result.IsCorrect);
         Assert.Equal(new[] { 1 }, result.CorrectAnswerIds);
@@ -214,7 +215,7 @@ public class DrillServiceTests
         _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>()))
             .ReturnsAsync(new List<Question> { question });
 
-        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 }); // only one of two correct
+        var result = await CreateService().CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null); // only one of two correct
 
         Assert.False(result.IsCorrect);
         Assert.Equal(new[] { 1, 2 }, result.CorrectAnswerIds);
@@ -222,20 +223,42 @@ public class DrillServiceTests
             ra.QuestionId == 10 && ra.IsCorrect == false)), Times.Once);
     }
 
-    [Fact]
-    public async Task CheckAnswer_Throws_WhenQuestionAlreadyChecked_AndDoesNotRecordAgain()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)] // the retry may arrive after Finish
+    public async Task CheckAnswer_Repeated_ReturnsTheStoredVerdict_AndNeverJudgesTheNewSelection(bool finished)
     {
-        var submission = new Submission
+        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
         {
             Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Email = "u@e.com", ServedQuestionIds = [10],
-            RecordedAnswers = [Recorded(10, 1)] // already checked
-        };
-        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(submission);
+            RecordedAnswers = [Stamped(10, false, 2)], Finished = finished
+        });
+        _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>()))
+            .ReturnsAsync([Question(10, "D", correctIds: [1], wrongIds: [2])]);
 
-        var service = CreateService();
+        var result = await CreateService().CheckAnswer(1, 2, 5, 10, [1], null); // the right answer, too late
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, new List<int> { 2 }));
+        Assert.False(result.IsCorrect);
+        Assert.Equal([2], result.SelectedAnswerIds);
+        Assert.Equal([1], result.CorrectAnswerIds);
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task CheckAnswer_ReturnsTheVerdictThatStands_WhenAnotherCheckCommittedFirst()
+    {
+        _submissions.Setup(r => r.GetById(5)).ReturnsAsync(new Submission
+        {
+            Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Email = "u@e.com", ServedQuestionIds = [10]
+        });
+        _submissions.Setup(r => r.RecordAnswer(It.IsAny<RecordedAnswer>())).ReturnsAsync(Stamped(10, false, 2));
+        _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>()))
+            .ReturnsAsync([Question(10, "D", correctIds: [1], wrongIds: [2])]);
+
+        var result = await CreateService().CheckAnswer(1, 2, 5, 10, [1], null);
+
+        Assert.False(result.IsCorrect);
+        Assert.Equal([2], result.SelectedAnswerIds);
     }
 
     [Fact]
@@ -252,7 +275,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 99, [1]));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 99, [1], null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -264,7 +287,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -272,11 +295,11 @@ public class DrillServiceTests
     public async Task CheckAnswer_Throws_WhenSubmissionAlreadyFinished()
     {
         _submissions.Setup(r => r.GetById(5))
-            .ReturnsAsync(new Submission { Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, Finished = true });
+            .ReturnsAsync(new Submission { Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice, ServedQuestionIds = [10], Finished = true });
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }));
+        await Refusal.Of(409, () => service.CheckAnswer(1, 2, 5, 10, new List<int> { 1 }, null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 
@@ -294,7 +317,7 @@ public class DrillServiceTests
         _questions.Setup(r => r.GetQuestionsByIds(It.IsAny<List<int>>()))
             .ReturnsAsync([Question(10, "Design Secure Architectures", correctIds: [1], wrongIds: [2])]);
 
-        var response = await CreateService().FinishDrill(1, 2, 5);
+        var response = await CreateService().FinishDrill(1, 2, 5, null);
 
         Assert.Equal(100, response.ScaledScore);
         Assert.Equal(70, response.PassingScore);
@@ -310,7 +333,7 @@ public class DrillServiceTests
         _submissions.Setup(r => r.GetById(5))
             .ReturnsAsync(new Submission { Id = 5, QuizId = 1, DrillId = 2, Mode = Mode.Practice });
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService().FinishDrill(1, 2, 5));
+        await Refusal.Of(404, () => CreateService().FinishDrill(1, 2, 5, null));
         _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
@@ -325,7 +348,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.FinishDrill(1, 2, 5));
+        await Refusal.Of(400, () => service.FinishDrill(1, 2, 5, null));
         _submissions.Verify(r => r.Update(It.IsAny<Submission>()), Times.Never);
     }
 
@@ -408,7 +431,7 @@ public class DrillServiceTests
 
         var service = CreateService();
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckAnswer(1, 2, 5, 10, [1]));
+        await Refusal.Of(400, () => service.CheckAnswer(1, 2, 5, 10, [1], null));
         _submissions.Verify(r => r.RecordAnswer(It.IsAny<RecordedAnswer>()), Times.Never);
     }
 }

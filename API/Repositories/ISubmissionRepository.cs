@@ -9,8 +9,11 @@ public interface ISubmissionRepository
     Task<Submission> Update(Submission submission);
     Task<Submission?> GetById(int submissionId);
 
-    /// <summary>Persists one immutable <see cref="RecordedAnswer"/> committed via Check.</summary>
-    Task RecordAnswer(RecordedAnswer recordedAnswer);
+    /// <summary>
+    /// Persists one immutable <see cref="RecordedAnswer"/> committed via Check and returns the one
+    /// that stands: when an identical request committed first, that is its answer, not this one.
+    /// </summary>
+    Task<RecordedAnswer> RecordAnswer(RecordedAnswer recordedAnswer);
 
     /// <summary>
     /// Persists a full-Quiz <see cref="RecordedAnswer"/>, overwriting the Question's previous
