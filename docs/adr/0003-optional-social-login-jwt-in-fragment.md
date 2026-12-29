@@ -25,6 +25,8 @@ and require CORS-with-credentials plus CSRF handling.
   redirects to the SPA with the JWT in the **URL fragment**
   (`/auth/callback#token=...`). Fragments never reach server logs or Referer
   headers. The SPA stores it in localStorage and sends `Authorization: Bearer`.
+- A cancelled, invalid or failed callback redirects to the same SPA route
+  without a token, and the SPA shows its failure screen.
 - Auth is optional everywhere except `/me/*`: a bearer token overrides any
   body-supplied email; without a token, the email-only flow is unchanged.
 
@@ -41,6 +43,8 @@ and require CORS-with-credentials plus CSRF handling.
 ## Related domain rules (see CONTEXT.md)
 
 - A User has 1..n Providers; auto-link only on provider-verified email.
+- Emails are trimmed and lower-cased on the way in. Older rows are not
+  rewritten, so Claiming and auto-link ignore case in the stored email.
 - Claiming matches any of the User's provider-verified emails, runs on every
   login, is idempotent, and keeps the Submission's original email for
   provenance.

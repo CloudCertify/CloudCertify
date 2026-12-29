@@ -105,7 +105,7 @@ public class DrillServiceTests
         _questions.Setup(r => r.GetQuestionsByQuizId(1))
             .ReturnsAsync(new List<Question> { inDomain, otherDomain });
 
-        var result = await CreateService().StartDrill(1, 2, "u@e.com", null, Language.PtBr);
+        var result = await CreateService().StartDrill(1, 2, " U@E.com ", null, Language.PtBr);
 
         Assert.NotNull(result);
         var question = Assert.Single(result!.Questions);

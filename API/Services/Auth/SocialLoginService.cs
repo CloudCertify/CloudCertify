@@ -16,6 +16,7 @@ public class SocialLoginService(
 {
     public async Task<User> LoginWith(OAuthUserProfile profile, ProviderKind kind)
     {
+        profile = profile with { Email = EmailNormalizer.Normalize(profile.Email) };
         var user = await ResolveUser(profile, kind);
         await ClaimSubmissions(user);
         return user;
@@ -59,7 +60,8 @@ public class SocialLoginService(
     {
         var verifiedEmails = user.Providers
             .Where(p => p.EmailVerified)
-            .Select(p => p.Email)
+            // Provider rows older than the lower-casing rule may still hold upper case.
+            .Select(p => EmailNormalizer.Normalize(p.Email))
             .Distinct()
             .ToList();
         if (verifiedEmails.Count == 0) return;

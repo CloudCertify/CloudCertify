@@ -97,7 +97,7 @@ public class QuizService
 
           var submission = new Submission
           {
-              Email = userId == null ? email : null,
+              Email = userId == null ? EmailNormalizer.Normalize(email) : null,
               UserId = userId,
               QuizId = quizId,
               // Start-path invariant: a full-Quiz start is Exam with no Drill (ADR 0010).

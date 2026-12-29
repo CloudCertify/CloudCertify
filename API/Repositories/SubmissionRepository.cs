@@ -57,7 +57,7 @@ public class SubmissionRepository(ApplicationDbContext context) : ISubmissionRep
     public async Task<int> ClaimAnonymousSubmissions(int userId, IReadOnlyCollection<string> emails)
     {
         return await context.Submission
-            .Where(s => s.UserId == null && s.Email != null && emails.Contains(s.Email))
+            .Where(s => s.UserId == null && s.Email != null && emails.Contains(s.Email.ToLower()))
             .ExecuteUpdateAsync(set => set.SetProperty(s => s.UserId, userId));
     }
 

@@ -76,7 +76,7 @@ self-reported email.
 **Claiming**:
 Automatically attaching past Anonymous Submissions to a User when the
 Submission's email matches any of the User's provider-verified emails. Runs on
-every login; idempotent.
+every login; idempotent. Letter case never matters when emails are matched.
 _Avoid_: Merging, Importing
 
 **Recorded Answer**:

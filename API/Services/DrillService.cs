@@ -97,7 +97,7 @@ public class DrillService
 
         var submission = new Submission
         {
-            Email = userId == null ? email : null,
+            Email = userId == null ? EmailNormalizer.Normalize(email) : null,
             UserId = userId,
             QuizId = quizId,
             // Start-path invariant: a drill start is Practice with exactly one Drill (ADR 0010).

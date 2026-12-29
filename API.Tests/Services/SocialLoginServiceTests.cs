@@ -40,11 +40,36 @@ public class SocialLoginServiceTests
         _users.Setup(r => r.GetByVerifiedProviderEmail("x@gmail.com")).ReturnsAsync(existing);
         _users.Setup(r => r.GetById(existing.Id)).ReturnsAsync(existing);
 
-        var user = await CreateService().LoginWith(Profile(), ProviderKind.GitHub);
+        var user = await CreateService().LoginWith(Profile(email: " X@Gmail.com "), ProviderKind.GitHub);
 
         Assert.Equal(existing.Id, user.Id);
         _users.Verify(r => r.AddProvider(It.Is<UserProvider>(
-            p => p.UserId == existing.Id && p.Kind == ProviderKind.GitHub)), Times.Once);
+            p => p.UserId == existing.Id && p.Kind == ProviderKind.GitHub && p.Email == "x@gmail.com")), Times.Once);
+    }
+
+    [Fact]
+    public async Task LoginWith_StoresAndClaimsLowerCasedEmail_WhenCreatingUser()
+    {
+        _users.Setup(r => r.Create(It.IsAny<User>())).ReturnsAsync((User u) => u);
+
+        var user = await CreateService().LoginWith(Profile(email: " Ana@X.com "), ProviderKind.Google);
+
+        Assert.Equal("ana@x.com", user.Email);
+        Assert.Equal("ana@x.com", Assert.Single(user.Providers).Email);
+        _submissions.Verify(r => r.ClaimAnonymousSubmissions(user.Id, new[] { "ana@x.com" }), Times.Once);
+    }
+
+    [Fact]
+    public async Task LoginWith_ClaimsByLowerCasedEmail_WhenStoredProviderHasUpperCase()
+    {
+        // Provider rows older than the lower-casing rule keep their stored value.
+        var existing = ExistingUser(email: "Ana@X.com");
+        _users.Setup(r => r.GetByProviderSubject(ProviderKind.Google, "sub-1")).ReturnsAsync(existing);
+
+        await CreateService().LoginWith(Profile(email: "ana@x.com"), ProviderKind.Google);
+
+        _submissions.Verify(r => r.ClaimAnonymousSubmissions(existing.Id, new[] { "ana@x.com" }), Times.Once);
+        Assert.Equal("Ana@X.com", existing.Providers[0].Email);
     }
 
     [Fact]
@@ -58,6 +83,7 @@ public class SocialLoginServiceTests
         // Unverified emails never auto-link (CONTEXT.md): the email lookup must not even run.
         _users.Verify(r => r.GetByVerifiedProviderEmail(It.IsAny<string>()), Times.Never);
         _users.Verify(r => r.Create(It.IsAny<User>()), Times.Once);
+        _submissions.VerifyNoOtherCalls();
     }
 
     [Fact]
