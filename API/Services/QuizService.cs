@@ -232,9 +232,4 @@ public class QuizService
          // the Scaled Score (ADR 0010).
          return await _submissionGrader.Finish(submission, quiz, Mode.Exam);
      }
-
-     public async Task CreateQuiz(Quiz quiz)
-     {
-         await _quizRepository.Create(quiz);
-     }
  }

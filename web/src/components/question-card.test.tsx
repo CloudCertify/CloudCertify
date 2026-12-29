@@ -55,6 +55,7 @@ function Harness({
       onFinish={onFinish}
       finishLabel='Finish Quiz'
       isSubmitting={false}
+      exitHref='/quiz/1'
     />
   );
 }

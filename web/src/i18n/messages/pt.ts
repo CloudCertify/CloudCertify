@@ -14,17 +14,13 @@ export const pt: Messages = {
     progress: 'Progresso',
     backToDashboard: 'Voltar ao painel',
     backToCertification: 'Voltar à certificação',
-    back: 'Voltar',
     soon: 'Em breve',
     starting: 'Iniciando...',
     submitting: 'Enviando...',
     tryAgain: 'Tentar de novo',
     next: 'Próxima',
     previous: 'Anterior',
-    pass: 'APROVADO',
-    fail: 'REPROVADO',
     correct: 'Correto',
-    incorrect: 'Incorreto',
     questions: (count: number) => count === 1 ? '1 questão' : `${count} questões`
   },
 
@@ -275,26 +271,6 @@ export const pt: Messages = {
     reviewMistakes: 'Revisar meus erros'
   },
 
-  demoQuiz: [
-    {
-      question: 'Qual alternativa NÃO é um benefício de usar o AWS Lambda?',
-      options: [
-        'O AWS Lambda executa código sem provisionar ou gerenciar servidores.',
-        'O AWS Lambda oferece capacidade computacional redimensionável na nuvem.',
-        'Não há cobrança quando seu código do AWS Lambda não está em execução.',
-        'O AWS Lambda pode ser chamado diretamente de qualquer aplicativo móvel.'
-      ]
-    },
-    {
-      question: 'Qual serviço da AWS armazena e recupera objetos e é conhecido pela durabilidade?',
-      options: ['Amazon EC2', 'Amazon S3', 'Amazon RDS', 'Amazon VPC']
-    },
-    {
-      question: 'Qual serviço da AWS oferece uma rede virtual dedicada à sua conta AWS?',
-      options: ['Amazon VPC', 'AWS Direct Connect', 'Amazon Route 53', 'AWS Transit Gateway']
-    }
-  ],
-
   question: {
     counter: (index: number, total: number) => `Questão ${index} de ${total}`,
     selectAnswers: (count: number) => `Selecione ${count} respostas`,
@@ -314,7 +290,6 @@ export const pt: Messages = {
   shortcuts: {
     select: 'selecionar',
     check: 'verificar',
-    continue: 'continuar',
     next: 'próxima',
     finish: 'finalizar',
     navigate: 'navegar'
@@ -415,11 +390,7 @@ export const pt: Messages = {
     rowLabel: (index: number) => `Questão ${index}:`,
     stripLabel: 'Questões do simulado',
     stripQuestion: (index: number, correct: boolean) => `Questão ${index}, ${correct ? 'correta' : 'incorreta'}`,
-    summaryHeading: 'Resumo das questões',
     reviewHeading: 'Revisão das questões',
-    questionLabel: (index: number, text: string) => `Questão ${index}: ${text}`,
-    clickToView: (correct: boolean) =>
-      `${correct ? 'Correto' : 'Incorreto'}. Clique para ver os detalhes`,
     explanation: 'Explicação',
     yourAnswer: '(Sua resposta)',
     correctAnswer: '(Resposta correta)',
@@ -465,7 +436,6 @@ export const pt: Messages = {
       pct: number,
       weight: number
     ) => `${correct}/${total} (${pct}%) · peso ${weight}%`,
-    restartQuiz: 'Refazer simulado',
     submitError:
       'Não foi possível enviar esta tentativa. Ela pode já estar finalizada. Use "Tentar de novo" para começar outra.',
     answerError:

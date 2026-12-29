@@ -27,7 +27,7 @@ describe('Drill columns', () => {
 });
 
 describe('PracticeQuestionCard verdict', () => {
-  const card = { index: 2, total: 5, question, selectedIds: [20], onSelect: () => {}, phase: 'revealed' as const, onCheck: () => {}, onContinue: () => {}, canCheck: false, isChecking: false, isFinishing: false, isLast: false };
+  const card = { index: 2, total: 5, question, selectedIds: [20], onSelect: () => {}, phase: 'revealed' as const, onCheck: () => {}, onContinue: () => {}, canCheck: false, isChecking: false, isFinishing: false, isLast: false, exitHref: '/quiz/1' };
 
   it('names the right answer after a miss', () => {
     render(<PracticeQuestionCard {...card} outcomes={[true, true, false, null, null]} reveal={{ isCorrect: false, correctAnswerIds: [10], selectedAnswerIds: [20], explanation: 'Because.' }} />);
@@ -108,7 +108,7 @@ describe('ExamStrip as the Navigator', () => {
 });
 
 describe('QuestionCard in an Exam', () => {
-  const card = { total: 3, question, selectedIds: [], onSelect: () => {}, onPrev: () => {}, onNext: () => {}, finishLabel: 'Finish Quiz', isSubmitting: false };
+  const card = { total: 3, question, selectedIds: [], onSelect: () => {}, onPrev: () => {}, onNext: () => {}, finishLabel: 'Finish Quiz', isSubmitting: false, exitHref: '/quiz/1' };
 
   it('describes the current Question on the Navigator and offers Finish away from the strip', () => {
     const onFinish = vi.fn();

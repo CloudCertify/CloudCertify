@@ -139,7 +139,7 @@ export function QuizSessionPage() {
             )}
 
             <div id='question-review' className='scroll-mt-20'>
-              <QuestionReview questions={result.questions} heading={t.review.reviewHeading} target={target} onOpenChange={setReviewing} />
+              <QuestionReview questions={result.questions} target={target} onOpenChange={setReviewing} />
             </div>
           </div>
         </main>
