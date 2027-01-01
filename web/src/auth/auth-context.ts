@@ -3,6 +3,8 @@ import type { MeDto } from '@/http/generated/api.schemas';
 import type { OAuthProvider } from './token';
 
 export type AuthContextValue = {
+  /** False on the server and until the stored token has been read; `isAuthenticated` means nothing before that. */
+  isReady: boolean;
   /** True when a valid (non-expired) token is present. */
   isAuthenticated: boolean;
   /** Provider-sourced profile from GET /me; null while loading or anonymous. */

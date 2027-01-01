@@ -190,6 +190,33 @@ describe('QuizDetailPage start flow', () => {
     });
   });
 
+  it('locks the Exam of an unavailable Quiz for mouse and keyboard, and leaves an available one open', async () => {
+    const examOf = (page: import('@/http/generated/api.schemas').QuizDto) => {
+      renderPage(page);
+      fireEvent.change(screen.getByLabelText(/your email/i), { target: { value: 'visitor@example.com' } });
+      return screen.getByRole('button', { name: en.quizDetail.examTitle });
+    };
+
+    const locked = examOf({ ...quiz, isAvailable: false });
+    expect(locked).toBeDisabled();
+    expect(locked.querySelector('.lucide-lock')).toBeInTheDocument();
+    fireEvent.click(locked);
+    // Enter and Space only reach a focused button, and a disabled one takes no focus.
+    locked.focus();
+    expect(locked).not.toHaveFocus();
+    expect(postQuizQuizIdStart).not.toHaveBeenCalled();
+    expect(toastError).not.toHaveBeenCalled();
+    cleanup();
+
+    const open = examOf(quiz);
+    expect(open).toBeEnabled();
+    expect(open.querySelector('.lucide-lock')).not.toBeInTheDocument();
+    open.focus();
+    expect(open).toHaveFocus();
+    fireEvent.click(open);
+    await waitFor(() => expect(postQuizQuizIdStart).toHaveBeenCalledOnce());
+  });
+
   it('says there is nothing to review when the start answers 409', async () => {
     postQuizQuizIdDrillsDrillIdStart.mockRejectedValue(axiosStatus(409));
     await startDrillAsVisitor();

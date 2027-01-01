@@ -191,6 +191,7 @@ export function QuizDetailPage({ quiz }: { quiz: QuizDto }) {
                   title={t.quizDetail.examTitle}
                   body={t.quizDetail.examBody(examQuestionCount)}
                   isStarting={isStartingExam}
+                  disabled={!quiz.isAvailable}
                   onStart={handleStartExam}
                 />
               </div>

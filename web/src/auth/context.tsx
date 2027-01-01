@@ -16,6 +16,7 @@ import {
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setTokenState] = useState<string | null>(null);
+  const [isReady, setIsReady] = useState(false);
   const queryClient = useQueryClient();
 
   const resetToAnonymous = useCallback(() => {
@@ -35,6 +36,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     registerAuthInterceptor(resetToAnonymous);
     setTokenState(getValidToken());
+    setIsReady(true);
   }, [resetToAnonymous]);
 
   const { data } = useGetMe({
@@ -64,13 +66,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const value = useMemo<AuthContextValue>(
     () => ({
+      isReady,
       isAuthenticated: token !== null,
       user: token !== null ? (data?.data ?? null) : null,
       login,
       logout: resetToAnonymous,
       completeLogin
     }),
-    [token, data, login, resetToAnonymous, completeLogin]
+    [isReady, token, data, login, resetToAnonymous, completeLogin]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
