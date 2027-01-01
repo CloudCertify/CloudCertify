@@ -16,6 +16,14 @@ export default defineConfig({
         mutator: {
           path: './src/http/axios-instance.ts',
           name: 'customInstance'
+        },
+        // Endpoints get a plain function only; react-query hooks are opt-in below. The API
+        // sends no operationId, so the key is orval's: verb plus path in PascalCase.
+        query: { useQuery: false, useMutation: false },
+        operations: {
+          GetMe: { query: { useQuery: true } },
+          GetMeProgress: { query: { useQuery: true } },
+          GetMeProgressQuizId: { query: { useQuery: true } }
         }
       }
     }

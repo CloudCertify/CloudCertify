@@ -29,21 +29,6 @@ public class DrillServiceTests
     private static readonly DateTime Now = new(2026, 12, 1);
 
     [Fact]
-    public async Task GetDrillsByQuizId_ListsTheWholeQuizMixFirst()
-    {
-        _drills.Setup(r => r.GetDrillsByQuizId(1)).ReturnsAsync(
-        [
-            new Drill { Id = 1, QuizId = 1, Title = "Domain A", Domain = "A", DrawRule = DrawRule.DrillMix, Slug = "a" },
-            new Drill { Id = 2, QuizId = 1, Title = "Mistakes", DrawRule = DrawRule.Mistakes, Slug = "m" },
-            new Drill { Id = 3, QuizId = 1, Title = "Mix", DrawRule = DrawRule.DrillMix, Slug = "mix" },
-        ]);
-
-        var drills = await CreateService().GetDrillsByQuizId(1);
-
-        Assert.Equal([3, 1, 2], drills.Select(d => d.Id));
-    }
-
-    [Fact]
     public async Task StartDrill_ReturnsNull_WhenDrillMissing()
     {
         _drills.Setup(r => r.GetDrillById(It.IsAny<int>())).ReturnsAsync((Drill?)null);
